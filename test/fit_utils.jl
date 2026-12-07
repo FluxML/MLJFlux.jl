@@ -49,7 +49,7 @@ end
 
 @testset "adjust smoke test" begin
     state = MLJFlux.setup_regularized_optimiser(model, nbatches, chain)
-    model.optimiser = Optimisers.Adam(123.0)
+    model.optimiser = Optimisers.Adam(123.0, (0.9, 0.999), 1e-6)
     state2 = MLJFlux.adjust(state, model, nbatches)
     @test state2 == MLJFlux.setup_regularized_optimiser(model, nbatches, chain)
     model.eta = 456.0

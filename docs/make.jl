@@ -40,7 +40,7 @@ makedocs(
                 "common_workflows/incremental_training/notebook.md",
             "Learning Rate Schedules"=>
                 "common_workflows/learning_rate_schedules/notebook.md",
-            "Entity Embedddfings"=>
+            "Entity Embeddings"=>
                 "common_workflows/entity_embeddings/notebook.md",
             "Hyperparameter Tuning"=>
                 "common_workflows/hyperparameter_tuning/notebook.md",

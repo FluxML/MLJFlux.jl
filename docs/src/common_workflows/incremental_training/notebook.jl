@@ -50,7 +50,7 @@ clf = NeuralNetworkClassifier(
 
 # Instead of explicitly specifying an optimiser, we are going with the default (which is
 # `Adam(eta=0.001, beta=(0.9, 0.999), epsilon=1.0e-8)`) and specifying a learning rate
-# override of `eta=0.01` (equivalent to specifying `optImiser=Adam(0.01)`).
+# override of `eta=0.01` (equivalent to specifying `optimiser=Optimisers.Adam(0.01)`).
 
 # ### Initial round of training
 
@@ -80,7 +80,7 @@ clf.epochs = clf.epochs + 30
 fit!(mach, verbosity=2);
 
 # If you'd rather changes to `eta` or `optimiser` force a cold restart, then set the
-# `optimiser_changes_trigger_retraining` hyperparameter to `true`. You might want do this
+# `optimiser_changes_trigger_retraining` hyperparameter to `true`. You might want to do this
 # when comparing the effect of different learning rates on the final performance, using
 # MLJ's `TunedModel` wrapper, for example.
 

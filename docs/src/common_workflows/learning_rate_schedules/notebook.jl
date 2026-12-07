@@ -60,9 +60,9 @@ clf = NeuralNetworkClassifier(
 
 decay(factor) = WithModelDo(model -> (model.eta *= factor))
 controls = [
-    Step(1),                        # train one epoch for each control cycle
-    decay(0.95),                    # reduce learning rate by scaling by 0.95 each cycle
-    Patience(3),                    # Stop when the loss drops below 0.001
+    Step(1),                        # Train one epoch for each control cycle
+    decay(0.95),                    # Reduce learning rate by scaling by 0.95 each cycle
+    Patience(3),                    # Stop after 3 consecutive deteriorations of loss
     WithLossDo(loss -> @info "loss: $loss"),       # print the loss
     InvalidValue(),                 # Stop if NaN or Inf encountered
     NumberLimit(100),               # Stop after 100 control cycles

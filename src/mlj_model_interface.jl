@@ -47,6 +47,10 @@ function MLJModelInterface.clean!(model::MLJFluxModel)
             "on an RNG during training, such as `Dropout`. Consider using " *
             " `Random.default_rng()` instead. `"
     end
+    if model.eta < 0
+        warning *= "Need `eta ≥ 0. Resetting `eta = 0`. "
+        model.eta = 0.0
+    end 
     # TODO: This could be removed in next breaking release (0.6.0):
     model.optimiser isa Flux.Optimise.AbstractOptimiser && throw(ERR_BAD_OPTIMISER)
 

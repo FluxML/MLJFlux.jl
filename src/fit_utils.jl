@@ -71,7 +71,7 @@ end
 # adjust the optimiser state after inspecting the `optimiser` and `eta` hyperparameters:
 function adjust(optimiser_state, model, nbatches)
     regularized_optimiser = MLJFlux.regularized_optimiser(model, nbatches)
-    model.eta == 0.0 &&
-        return Optimisers.adjust(optimiser_state, regularized_optimiser)
+    optimiser_state = Optimisers.adjust(optimiser_state, regularized_optimiser)
+    model.eta == 0.0 && return optimiser_state
     return Optimisers.adjust(optimiser_state, model.eta)
 end

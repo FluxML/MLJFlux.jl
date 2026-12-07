@@ -1177,6 +1177,8 @@ $XDOC
   the optimizer), a good rule of thumb is to start out at `10e-3`, and tune using powers
   of `10` between `1` and `1e-7`.
 
+$LEARNING_RATE_DOC
+
 - `loss=Flux.mse`: The loss function which the network will optimize. Should be a function
   which can be called in the form `loss(yhat, y)`.  Possible loss functions are listed in
   [the Flux loss function documentation](https://fluxml.ai/Flux.jl/stable/models/losses/).

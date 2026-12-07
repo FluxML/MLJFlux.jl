@@ -133,7 +133,7 @@ function basictest(ModelType, X, y, builder, optimiser, threshold, accel)
         # optimiser and check it does restart:
         model.optimiser_changes_trigger_retraining = true
         model.optimiser = clonewith(model.optimiser, model.optimiser.eta/2)
-        @test_logs(
+        fitresult, cache, _ = @test_logs(
             (:info, r""), # one line of :info per extra epoch
             (:info, r""),
             MLJBase.update(model, 2, fitresult, cache, $X, $y),

@@ -55,7 +55,7 @@ clf = NeuralNetworkClassifier(
 
 Instead of explicitly specifying an optimiser, we are going with the default (which is
 `Adam(eta=0.001, beta=(0.9, 0.999), epsilon=1.0e-8)`) and specifying a learning rate
-override of `eta=0.01` (equivalent to specifying `optImiser=Adam(0.01)`).
+override of `eta=0.01` (equivalent to specifying `optimiser=Optimisers.Adam(0.01)`).
 
 ### Initial round of training
 
@@ -93,7 +93,7 @@ nothing #hide
 ````
 
 If you'd rather changes to `eta` or `optimiser` force a cold restart, then set the
-`optimiser_changes_trigger_retraining` hyperparameter to `true`. You might want do this
+`optimiser_changes_trigger_retraining` hyperparameter to `true`. You might want to do this
 when comparing the effect of different learning rates on the final performance, using
 MLJ's `TunedModel` wrapper, for example.
 
@@ -105,7 +105,7 @@ training_loss = cross_entropy(predict(mach, X_train), y_train)
 ````
 
 ````@example incremental_training
-training_accuracy = accuracy(predict_mode(mach, X_test), y_test)
+validation_accuracy = accuracy(predict_mode(mach, X_test), y_test)
 ````
 
 That's much better. If we are rather interested in resetting the model parameters before

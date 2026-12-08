@@ -91,7 +91,7 @@ training_loss = cross_entropy(predict(mach, X_train), y_train)
 
 #-
 
-training_accuracy = accuracy(predict_mode(mach, X_test), y_test)
+validation_accuracy = accuracy(predict_mode(mach, X_test), y_test)
 
 #-
 

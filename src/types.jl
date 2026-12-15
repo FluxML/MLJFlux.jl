@@ -3,6 +3,12 @@ abstract type MLJFluxDeterministic <: MLJModelInterface.Deterministic end
 
 const MLJFluxModel = Union{MLJFluxProbabilistic, MLJFluxDeterministic}
 
+const TABULAR_INPUT_SCITYPE = Union{
+    AbstractMatrix{Continuous},
+    AbstractMatrix{Count},
+    Table(Continuous, Count, Finite),
+}
+
 for Model in [:NeuralNetworkClassifier, :NeuralNetworkBinaryClassifier]
 
     # default settings that are not equal across models
@@ -204,7 +210,7 @@ MMI.metadata_pkg.(
 )
 
 const MODELSUPPORTDOC = """
-In addition to features with `Continuous` scientific element type, this model supports
+In addition to `Continuous` and `Count` features, this model supports
 categorical features in the input table. If present, such features are embedded into dense
 vectors by the use of an additional `EntityEmbedderLayer` layer after the input, as described in
 Entity Embeddings of Categorical Variables by Cheng Guo, Felix Berkhahn arXiv, 2016.
@@ -212,13 +218,12 @@ Entity Embeddings of Categorical Variables by Cheng Guo, Felix Berkhahn arXiv, 2
 
 const XDOC = """
 
-- `X` provides input features and is either: (i) a `Matrix` with `Continuous` element
-  scitype (typically `Float32`); or (ii) a table of input features (eg, a `DataFrame`)
-  whose columns have `Continuous`, `Multiclass` or `OrderedFactor` element scitype; check
-  column scitypes with `schema(X)`.  If any `Multiclass` or `OrderedFactor` features
-  appear, the constructed network will use an `EntityEmbedderLayer` layer to transform
-  them into dense vectors. If `X` is a `Matrix`, it is assumed that columns correspond to
-  features and rows corresponding to observations.
+- `X` is a matrix with `Continuous` or `Count` element scitype, or a table whose columns
+  have `Continuous`, `Count`, `Multiclass` or `OrderedFactor` element scitype. Rows are
+  observations and columns are features. Check column scitypes with `schema(X)`.
+  The model converts numeric features, including integer counts, to `Float32` for
+  training and prediction. An `EntityEmbedderLayer` maps categorical features to dense
+  vectors.
 
 """
 
@@ -255,7 +260,7 @@ $(MMI.doc_header(NeuralNetworkClassifier))
 
 `NeuralNetworkClassifier` is for training a data-dependent Flux.jl neural network
 for making probabilistic predictions of a `Multiclass` or `OrderedFactor` target,
-given a table of `Continuous` features. Users provide a recipe for constructing
+given a table of features. Users provide a recipe for constructing
  the network, based on properties of the data that is encountered, by specifying
  an appropriate `builder`. See MLJFlux documentation for more on builders.
 
@@ -449,7 +454,7 @@ $(MMI.doc_header(NeuralNetworkBinaryClassifier))
 
 `NeuralNetworkBinaryClassifier` is for training a data-dependent Flux.jl neural network
 for making probabilistic predictions of a binary (`Multiclass{2}` or `OrderedFactor{2}`) target,
-given a table of `Continuous` features. Users provide a recipe for constructing
+given a table of features. Users provide a recipe for constructing
  the network, based on properties of the data that is encountered, by specifying
  an appropriate `builder`. See MLJFlux documentation for more on builders.
 
@@ -909,7 +914,7 @@ ImageClassifier
 $(MMI.doc_header(NeuralNetworkRegressor))
 
 `NeuralNetworkRegressor` is for training a data-dependent Flux.jl neural network to
-predict a `Continuous` target, given a table of `Continuous` features. Users provide a
+predict a `Continuous` target, given a table of features. Users provide a
 recipe for constructing the network, based on properties of the data that is encountered,
 by specifying an appropriate `builder`. See MLJFlux documentation for more on builders.
 
@@ -1143,7 +1148,7 @@ $(MMI.doc_header(MultitargetNeuralNetworkRegressor))
 
 `MultitargetNeuralNetworkRegressor` is for training a data-dependent Flux.jl neural
 network to predict a multi-valued `Continuous` target, represented as a table, given a
-table of `Continuous` features. Users provide a recipe for constructing the network, based
+table of features. Users provide a recipe for constructing the network, based
 on properties of the data that is encountered, by specifying an appropriate `builder`. See
 MLJFlux documentation for more on builders.
 

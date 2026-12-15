@@ -33,7 +33,7 @@ function MLJModelInterface.predict(model::NeuralNetworkRegressor,
 end
 
 MLJModelInterface.metadata_model(NeuralNetworkRegressor,
-    input = Union{AbstractMatrix{Continuous}, Table(Continuous,Finite)},
+    input = TABULAR_INPUT_SCITYPE,
     target = AbstractVector{<:Continuous},
     path = "MLJFlux.NeuralNetworkRegressor")
 
@@ -84,6 +84,6 @@ function MLJModelInterface.predict(model::MultitargetNeuralNetworkRegressor,
 end
 
 MLJModelInterface.metadata_model(MultitargetNeuralNetworkRegressor,
-    input = Union{AbstractMatrix{Continuous}, Table(Continuous,Finite)},
+    input = TABULAR_INPUT_SCITYPE,
     target = Union{AbstractMatrix{Continuous}, Table(Continuous)},
     path = "MLJFlux.MultitargetNeuralNetworkRegressor")

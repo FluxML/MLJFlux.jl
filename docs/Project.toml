@@ -51,5 +51,5 @@ ScientificTypes = "3.4.0"
 StableRNGs = "1.1.0"
 Tables = "1.14.0"
 WordTokenizers = "0.5.6"
-Random = "1"
+Random = "<0.0.1, 1"
 

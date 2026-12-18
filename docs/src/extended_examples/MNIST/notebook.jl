@@ -7,15 +7,17 @@ using Pkg     #!md
 PKG_ENV = joinpath(@__DIR__, "..", "..", "..") #!md
 Pkg.activate(PKG_ENV);     #!md
 Pkg.instantiate();     #!md
+cd(@__DIR__) #!md
 
-# **This script tested using Julia 1.10**
+# **This script tested using Julia 1.12**
 
-using MLJ
+using MLJ, StatisticalMeasures
 using Flux
 import MLJFlux
 import MLUtils
-import MLJIteration # for `skip`
+import IterationControl # for `skip`
 using StableRNGs
+using MLJFlux
 
 stable_rng() = StableRNG(123)
 
@@ -99,7 +101,6 @@ end
 
 # We now define the MLJ model.
 
-ImageClassifier = @load ImageClassifier pkg=MLJFlux
 clf = ImageClassifier(
     builder=MyConvBuilder(3, 16, 32, 32),
     batch_size=50,
@@ -130,11 +131,11 @@ report(mach)
 
 #-
 
-chain = fitted_params(mach)
+chain = fitted_params(mach).chain
 
-#-
+# Get raw learned parameters (weights and biases):
 
-Flux.params(chain)[2]
+vec.(Flux.trainables(chain))
 
 #-
 
@@ -159,7 +160,7 @@ evaluate!(
 )
 
 # (We could also have specified `resampling=[(train, test),]` and dropped the `rows`
-# specifi ation.)
+# specification.)
 
 # ## Wrapping the MLJFlux model with iteration controls
 
@@ -191,28 +192,14 @@ evaluate!(
 
 # Some helpers
 
-# To extract Flux params from an MLJFlux machine
+# To extract the mean of each learned parameter array from an MLJFlux machine:
 
-parameters(mach) = vec.(Flux.trainables(fitted_params(mach)))
-
-# To store the traces:
-
-losses = []
-training_losses = []
-parameter_means = Float32[];
-epochs = []
-
-# To update the traces:
-
-update_loss(loss) = push!(losses, loss)
-update_training_loss(losses) = push!(training_losses, losses[end])
-update_means(mach) = append!(parameter_means, mean.(parameters(mach)));
-update_epochs(epoch) = push!(epochs, epoch)
+parameter_means(fitted_params) = mean.(vec.(Flux.trainables(fitted_params.chain)))'
 
 # The controls to apply:
 
 save_control =
-    MLJIteration.skip(Save(joinpath(tempdir(), "mnist.jls")), predicate=3)
+    IterationControl.skip(Save(joinpath(tempdir(), "mnist.jls")), predicate=3)
 
 controls=[
     Step(2),
@@ -220,12 +207,15 @@ controls=[
     InvalidValue(),
     TimeLimit(5/60),
     save_control,
-    WithLossDo(),
-    WithLossDo(update_loss),
-    WithTrainingLossesDo(update_training_loss),
-    Callback(update_means),
-    WithIterationsDo(update_epochs),
+    WithLossDo(loss-> (@info("out-of-sample loss: $loss"); loss)),
+    WithTrainingLossesDo(),
+    WithFittedParamsDo(parameter_means),
+    WithIterationsDo(),
 ];
+
+# Here `WithLossDo`, `WithTrainingLossDo`, `WithFittedParamsDo` and `WithIterationsDo` are
+# callbacks whose return values are written to a trace recorded for each control, accessed
+# as shown later. When no callback function is specified, the identity is used.
 
 # The "self-iterating" classifier:
 
@@ -245,6 +235,18 @@ mach = machine(iterated_clf, images, labels);
 
 fit!(mach, rows=train);
 
+# ### Extraction of control traces:
+
+traces = report(mach).traces
+traces[6]
+
+#-
+
+losses = traces[6].loss
+training_losses = traces[7].training_loss
+param_means = traces[8].called_back
+epochs = traces[9].iterations
+
 # ### Comparison of the training and out-of-sample losses:
 
 plot(
@@ -255,25 +257,26 @@ plot(
     label="out-of-sample",
 )
 plot!(epochs, training_losses, label="training")
+savefig("loss.png");
 
-savefig(joinpath(tempdir(), "loss.png"))
+# ![](loss.png)
 
 # ### Evolution of weights
 
 n_epochs =  length(losses)
-n_parameters = div(length(parameter_means), n_epochs)
-parameter_means2 = reshape(copy(parameter_means), n_parameters, n_epochs)'
+param_means2 = vcat(param_means...)
 plot(
     epochs,
-    parameter_means2,
+    param_means2,
     title="Flux parameter mean weights",
     xlab = "epoch",
 )
+savefig("weights.png");
+
+# ![](weights.png)
 
 # **Note.** The higher the number in the plot legend, the deeper the layer we are
 # **weight-averaging.
-
-savefig(joinpath(tempdir(), "weights.png"))
 
 
 # ### Retrieving a snapshot for a prediction:
@@ -298,3 +301,7 @@ plot(
     label="out-of-sample",
 )
 plot!(epochs, training_losses, label="training")
+savefig("extended_losses.svg");
+println(pwd())
+
+# ![](extended_losses.svg)

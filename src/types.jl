@@ -21,6 +21,7 @@ for Model in [:NeuralNetworkClassifier, :NeuralNetworkBinaryClassifier]
             loss::L        # can be called as in `loss(yhat, y)`
             epochs::Int    # number of epochs
             batch_size::Int  # size of a batch
+            shuffle::Bool  # reorder the batches each epoch
             lambda::Float64  # regularization strength
             alpha::Float64   # regularizaton mix (0 for all l2, 1 for all l1)
             rng::Union{AbstractRNG, Int64}
@@ -38,6 +39,7 @@ for Model in [:NeuralNetworkClassifier, :NeuralNetworkBinaryClassifier]
             loss::L = $default_loss,
             epochs = 10,
             batch_size = 1,
+            shuffle = false,
             lambda = 0,
             alpha = 0,
             rng = Random.default_rng(),
@@ -54,6 +56,7 @@ for Model in [:NeuralNetworkClassifier, :NeuralNetworkBinaryClassifier]
                 loss,
                 epochs,
                 batch_size,
+                shuffle,
                 lambda,
                 alpha,
                 rng,
@@ -82,6 +85,7 @@ for Model in [:NeuralNetworkRegressor, :MultitargetNeuralNetworkRegressor]
             loss::L       # can be called as in `loss(yhat, y)`
             epochs::Int   # number of epochs
             batch_size::Int # size of a batch
+            shuffle::Bool  # reorder the batches each epoch
             lambda::Float64 # regularization strength
             alpha::Float64  # regularizaton mix (0 for all l2, 1 for all l1)
             rng::Union{AbstractRNG, Integer}
@@ -98,6 +102,7 @@ for Model in [:NeuralNetworkRegressor, :MultitargetNeuralNetworkRegressor]
             loss::L = Flux.mse,
             epochs = 10,
             batch_size = 1,
+            shuffle = false,
             lambda = 0,
             alpha = 0,
             rng = Random.default_rng(),
@@ -113,6 +118,7 @@ for Model in [:NeuralNetworkRegressor, :MultitargetNeuralNetworkRegressor]
                 loss,
                 epochs,
                 batch_size,
+                shuffle,
                 lambda,
                 alpha,
                 rng,
@@ -144,6 +150,7 @@ mutable struct ImageClassifier{B, F, O, L} <: MLJFluxProbabilistic
     loss::L
     epochs::Int
     batch_size::Int
+    shuffle::Bool
     lambda::Float64
     alpha::Float64
     rng::Union{AbstractRNG, Int64}
@@ -160,6 +167,7 @@ function ImageClassifier(
     loss::L = Flux.crossentropy,
     epochs = 10,
     batch_size = 1,
+    shuffle = false,
     lambda = 0,
     alpha = 0,
     rng = Random.default_rng(),
@@ -174,6 +182,7 @@ function ImageClassifier(
         loss,
         epochs,
         batch_size,
+        shuffle,
         lambda,
         alpha,
         rng,
@@ -320,6 +329,10 @@ $LEARNING_RATE_DOC
   samples per update of the network weights.] Typically, batch size is between `8` and
   `512`. Increassing batch size may accelerate training if `acceleration=CUDALibs()` and a
   GPU is available.
+
+- `shuffle::Bool=false`: If `true`, the order of the batches is shuffled at the start of
+  every epoch, using a random number generator seeded from `rng`. The batches themselves
+  are not changed. With the default `batch_size=1`, this is the same as shuffling the rows.
 
 - `lambda::Float64=0`: The strength of the weight regularization penalty. Can be any value
   in the range `[0, ∞)`. Note the history reports unpenalized losses.
@@ -515,6 +528,10 @@ $LEARNING_RATE_DOC
   samples per update of the network weights. Typically, batch size is between `8` and
   `512`. Increassing batch size may accelerate training if `acceleration=CUDALibs()` and a
   GPU is available.
+
+- `shuffle::Bool=false`: If `true`, the order of the batches is shuffled at the start of
+  every epoch, using a random number generator seeded from `rng`. The batches themselves
+  are not changed. With the default `batch_size=1`, this is the same as shuffling the rows.
 
 - `lambda::Float64=0`: The strength of the weight regularization penalty. Can be any value
   in the range `[0, ∞)`.
@@ -727,6 +744,10 @@ $LEARNING_RATE_DOC
   samples per update of the network weights. Typically, batch size is between 8 and
   512. Increassing batch size may accelerate training if `acceleration=CUDALibs()` and a
   GPU is available.
+
+- `shuffle::Bool=false`: If `true`, the order of the batches is shuffled at the start of
+  every epoch, using a random number generator seeded from `rng`. The batches themselves
+  are not changed. With the default `batch_size=1`, this is the same as shuffling the rows.
 
 - `lambda::Float64=0`: The strength of the weight regularization penalty. Can be any value
   in the range `[0, ∞)`. Note the history reports unpenalized losses.
@@ -968,6 +989,10 @@ $LEARNING_RATE_DOC
   `512`. Increasing batch size may accelerate training if `acceleration=CUDALibs()` and a
   GPU is available.
 
+- `shuffle::Bool=false`: If `true`, the order of the batches is shuffled at the start of
+  every epoch, using a random number generator seeded from `rng`. The batches themselves
+  are not changed. With the default `batch_size=1`, this is the same as shuffling the rows.
+
 - `lambda::Float64=0`: The strength of the weight regularization penalty. Can be any value
   in the range `[0, ∞)`. Note the history reports unpenalized losses.
 
@@ -1201,6 +1226,10 @@ $LEARNING_RATE_DOC
   samples per update of the network weights. Typically, batch size is between `8` and
   `512`. Increassing batch size may accelerate training if `acceleration=CUDALibs()` and a
   GPU is available.
+
+- `shuffle::Bool=false`: If `true`, the order of the batches is shuffled at the start of
+  every epoch, using a random number generator seeded from `rng`. The batches themselves
+  are not changed. With the default `batch_size=1`, this is the same as shuffling the rows.
 
 - `lambda::Float64=0`: The strength of the weight regularization penalty. Can be any value
   in the range `[0, ∞)`. Note the history reports unpenalized losses.

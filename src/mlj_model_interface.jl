@@ -117,6 +117,9 @@ function MLJModelInterface.fit(model::MLJFluxModel,
     # Train model with Flux
     nbatches = length(data[2])
     optimiser_state = setup_regularized_optimiser(model, nbatches, chain)
+    # shuffling gets its own rng, seeded from `rng`, so that a warm restart gives the
+    # same result as training in one go (Dropout layers keep a reference to `rng`):
+    shuffle_rng = model.shuffle ? Random.Xoshiro(rand(rng, UInt)) : nothing
     chain, optimiser_state, history = train(
         model,
         chain,
@@ -124,7 +127,8 @@ function MLJModelInterface.fit(model::MLJFluxModel,
         model.epochs,
         verbosity,
         data[1],
-        data[2],
+        data[2];
+        rng=shuffle_rng,
     )
 
     # Extract embedding matrices
@@ -138,6 +142,7 @@ function MLJModelInterface.fit(model::MLJFluxModel,
         shape,
         optimiser_state,
         deepcopy(rng),
+        deepcopy(shuffle_rng),
         move,
         entityprops,
         entityemb_output_dim,
@@ -173,6 +178,7 @@ function MLJModelInterface.update(model::MLJFluxModel,
     shape,
     optimiser_state,
     rng,
+    shuffle_rng,
     move,
     entityprops,
     entityemb_output_dim,
@@ -224,6 +230,7 @@ function MLJModelInterface.update(model::MLJFluxModel,
         nbatches = length(data[2])
         optimiser_state = setup_regularized_optimiser(model, nbatches, chain)
         epochs = model.epochs
+        shuffle_rng = model.shuffle ? Random.Xoshiro(rand(rng, UInt)) : nothing
     end
 
     # Train model with Flux
@@ -234,7 +241,8 @@ function MLJModelInterface.update(model::MLJFluxModel,
         epochs,
         verbosity,
         data[1],
-        data[2],
+        data[2];
+        rng=shuffle_rng,
     )
 
     # Properly set history
@@ -254,6 +262,7 @@ function MLJModelInterface.update(model::MLJFluxModel,
         shape,
         optimiser_state,
         deepcopy(rng),
+        deepcopy(shuffle_rng),
         move,
         entityprops, entityemb_output_dim, ordinal_mappings, featnames,
     )

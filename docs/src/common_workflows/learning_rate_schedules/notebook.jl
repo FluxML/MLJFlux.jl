@@ -18,10 +18,11 @@ Pkg.instantiate();     #!md
 
 # ### Basic Imports
 
-using MLJ               # Has MLJFlux models
+using MLJ
 using Flux              # For more flexibility
-import Optimisers       # native Flux.jl optimisers no longer supported
+using IterationControl  # needed for `skip` control wrapper
 using StableRNGs        # for reproducibility across Julia versions
+using Plots
 
 stable_rng() = StableRNGs.StableRNG(123);
 
@@ -75,7 +76,18 @@ iterated_clf = IteratedModel(clf; controls, resampling=nothing);
 # `resampling=Holdout()`.
 
 mach = machine(iterated_clf, X_train, y_train)
-fit!(mach);
+fit!(mach)
+traces = report(mach).traces
+
+# The actual learning rates can be extracted from the `WithModelDo` trace, the losses from
+# the `WithLossDo` trace:
+
+etas = traces[2].called_back
+losses = traces[4].loss
+plot(etas, ylim=(0, clf.eta), xlabel="epoch", ylabel="eta")
+savefig("decay.svg");
+
+# ![](decay.svg)
 
 # We can predict using the wrapped model as we would the original model, as here:
 
@@ -83,14 +95,14 @@ test_loss = cross_entropy(predict(mach, X_test), y_test)
 
 # To get step decay, we can use the `skip` control wrapper:
 
-step_decay(factor, width) = MLJIteration.skip(decay(factor), predicate=width);
+step_decay(factor, width) = IterationControl.skip(decay(factor), predicate=width);
 
-# For example, `step_decay(0.7, 10)` will multiply the learning rate by 0.7 every 10
+# For example, `step_decay(0.95, 3)` will multiply the learning rate by 0.95 every 3
 # epochs:
 
 controls = [
     Step(1),                        # train one epoch for each control cycle
-    step_decay(0.7, 10),
+    step_decay(0.95, 3),
     Patience(3),                    # Stop when the loss drops below 0.001
     WithLossDo(loss -> @info "loss: $loss"),       # print the loss
     InvalidValue(),                 # Stop if NaN or Inf encountered
@@ -98,8 +110,18 @@ controls = [
 ]
 iterated_clf = IteratedModel(clf; controls, resampling=nothing)
 mach = machine(iterated_clf, X_train, y_train) |> fit!;
+traces = report(mach).traces
+etas = traces[2].called_back
 
-#-
+# A skip control does not start recording it's trace until the first application of the
+# wrapped control. So we need to prepend learning rates for the first two control cycles
+# (=epochs here):
+
+etas = [fill(clf.eta, 2)..., etas...]
+plot(etas, ylim=(0, clf.eta), xlabel="epoch", ylabel="eta")
+savefig("step_decay.svg");
+
+# ![](step_decay.svg)
 
 test_loss = cross_entropy(predict(mach, X_test), y_test)
 
@@ -108,7 +130,7 @@ test_loss = cross_entropy(predict(mach, X_test), y_test)
 # `CycleLearningRate` document string for details and some differences to be found in
 # other implementations.
 
-cycle = CycleLearningRate(stepsize=4, lower=0.001, upper=0.05, learning_rate_parameter=:eta)
+cycle = CycleLearningRate(stepsize=2, lower=0.01, upper=0.05, learning_rate_parameter=:eta)
 controls = [
     Step(1),                        # train one epoch for each control cycle
     cycle,
@@ -119,8 +141,12 @@ controls = [
 ]
 iterated_clf = IteratedModel(clf; controls, resampling=nothing)
 mach = machine(iterated_clf, X_train, y_train) |> fit!;
+traces = report(mach).traces
+etas = traces[2].learning_rate
+plot(etas, ylim=(0, clf.eta), xlabel="epoch", ylabel="eta")
+savefig("cyclic.svg");
 
-#-
+# ![](cyclic.svg)
 
 test_loss = cross_entropy(predict(mach, X_test), y_test)
 

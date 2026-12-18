@@ -11,11 +11,11 @@ cd(@__DIR__) #!md
 
 # **This script tested using Julia 1.12**
 
-using MLJBase, StatisticalMeasures, MLJIteration
+using MLJ, StatisticalMeasures
 using Flux
 import MLJFlux
 import MLUtils
-import MLJIteration # for `skip`
+import IterationControl # for `skip`
 using StableRNGs
 using MLJFlux
 
@@ -199,7 +199,7 @@ parameter_means(fitted_params) = mean.(vec.(Flux.trainables(fitted_params.chain)
 # The controls to apply:
 
 save_control =
-    MLJIteration.skip(Save(joinpath(tempdir(), "mnist.jls")), predicate=3)
+    IterationControl.skip(Save(joinpath(tempdir(), "mnist.jls")), predicate=3)
 
 controls=[
     Step(2),

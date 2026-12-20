@@ -1,35 +1,26 @@
 ### EntityEmbedder with MLJ Interface
 
-# 1. Interface Struct
+# `EntityEmbedder` is a `MLJWrappers.Transformer` restricted to MLJFlux models. It keeps
+# its own type, so that it keeps its name, docstring and load path, but all the work is
+# done by `Transformer`, so fixes there also apply here.
+
 mutable struct EntityEmbedder{M <: MLJFluxModel} <: Unsupervised
     model::M
 end;
 
-
 const ERR_MODEL_UNSPECIFIED = ErrorException("You must specify a suitable MLJFlux supervised model, as in `EntityEmbedder(model=...)`. ")
-# 2. Constructor
+
 function EntityEmbedder(;model=nothing)
     model === nothing && throw(ERR_MODEL_UNSPECIFIED)
     return EntityEmbedder(model)
 end;
 
-
-# 4. Fitted parameters (for user access)
-MMI.fitted_params(::EntityEmbedder, fitresult) = fitresult
-
-# 5. Fit method
-function MMI.fit(transformer::EntityEmbedder, verbosity::Int, X, y)
-    return MLJModelInterface.fit(transformer.model, verbosity, X, y)
-end;
+# the `Transformer` doing the work:
+transformer(embedder::EntityEmbedder) = MLJWrappers.Transformer(embedder.model)
 
 
-# 6. Transform method
-function MMI.transform(transformer::EntityEmbedder, fitresult, Xnew)
-    Xnew_transf = MLJModelInterface.transform(transformer.model, fitresult, Xnew)
-    return Xnew_transf
-end
+# ## Metadata
 
-# 8. Extra metadata
 MMI.metadata_pkg(
     EntityEmbedder,
     package_name = "MLJFlux",
@@ -44,34 +35,48 @@ MMI.metadata_model(
     load_path = "MLJFlux.EntityEmbedder",
 )
 
+MMI.constructor(::Type{<:EntityEmbedder}) = EntityEmbedder
 MMI.target_in_fit(::Type{<:EntityEmbedder}) = true
 
-# 9. Forwarding traits
-MMI.supports_training_losses(::Type{<:EntityEmbedder}) = true
 
+# ## Method forwarding
+
+for method in [
+    :reformat,
+    :fit,
+    :update,
+    :fitted_params,
+    :report,
+    :transform,
+    :training_losses,
+    :feature_importances,
+    ]
+
+    quote
+        MMI.$method(embedder::EntityEmbedder, args...) =
+            MMI.$method(transformer(embedder), args...)
+    end |> eval
+end
+
+
+# ## Trait forwarding
 
 for trait in [
     :input_scitype,
     :output_scitype,
     :target_scitype,
+    :supports_training_losses,
+    :reports_feature_importances,
+    :supports_weights,
+    :supports_class_weights,
+    :iteration_parameter,
     ]
 
     quote
-        MMI.$trait(::Type{<:EntityEmbedder{M}}) where M = MMI.$trait(M)
+        MMI.$trait(::Type{<:EntityEmbedder{M}}) where M =
+            MMI.$trait(MLJWrappers.Transformer{M})
     end |> eval
 end
-
-# ## Iteration parameter
-prepend(s::Symbol, ::Nothing) = nothing
-prepend(s::Symbol, t::Symbol) = Expr(:(.), s, QuoteNode(t))
-prepend(s::Symbol, ex::Expr) = Expr(:(.), prepend(s, ex.args[1]), ex.args[2])
-quote
-    MMI.iteration_parameter(::Type{<:EntityEmbedder{M}}) where M =
-        prepend(:model, MMI.iteration_parameter(M))
-end |> eval
-
-MMI.training_losses(embedder::EntityEmbedder, report) =
-    MMI.training_losses(embedder.model, report)
 
 
 """

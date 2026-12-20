@@ -14,6 +14,7 @@ using ComputationalResources
 using Random
 import Metalhead
 import Optimisers
+import MLJWrappers
 
 include("utilities.jl")
 const MMI = MLJModelInterface

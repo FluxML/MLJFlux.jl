@@ -243,3 +243,53 @@ end
         end
     end
 end
+
+@testset "EntityEmbedder passes everything through to the model (#343)" begin
+    X = (
+        a = rand(StableRNG(1), Float32, 50),
+        b = categorical(rand(StableRNG(2), "abcde", 50)),
+    )
+    y = categorical(rand(StableRNG(3), "YN", 50))
+    clf = MLJFlux.NeuralNetworkClassifier(epochs = 3, rng = 123)
+    emb = MLJFlux.EntityEmbedder(deepcopy(clf))
+
+    # traits:
+    @test emb isa Unsupervised
+    @test all([
+        input_scitype,
+        output_scitype,
+        target_scitype,
+        supports_training_losses,
+        reports_feature_importances,
+        supports_weights,
+        supports_class_weights,
+    ]) do trait
+        trait(emb) == trait(clf)
+    end
+    @test iteration_parameter(emb) == :(model.epochs)
+    @test is_wrapper(emb)
+    @test MLJBase.MLJModelInterface.constructor(emb) == MLJFlux.EntityEmbedder
+
+    # train the model, then add 2 epochs:
+    fitresult, cache, rprt = MLJBase.fit(clf, 0, X, y)
+    clf.epochs += 2
+    fitresult, _, rprt = MLJBase.update(clf, 0, fitresult, cache, X, y)
+
+    # same for the embedder:
+    fitresult2, cache2, rprt2 = MLJBase.fit(emb, 0, X, y)
+    emb.model.epochs += 2
+    fitresult2, cache3, rprt2 = MLJBase.update(emb, 0, fitresult2, cache2, X, y)
+
+    # `update` carried on training, it did not start again from scratch:
+    @test cache3[2] === cache2[2]
+
+    # results match the model:
+    @test Flux.trainables(fitted_params(emb, fitresult2).chain) ==
+        Flux.trainables(fitted_params(clf, fitresult).chain)
+    @test rprt2 == rprt
+    @test training_losses(emb, rprt2) == training_losses(clf, rprt)
+    @test length(training_losses(emb, rprt2)) == 5
+    @test MLJBase.MLJModelInterface.report(emb, Dict(:fit => rprt2)) ==
+        MLJBase.MLJModelInterface.report(clf, Dict(:fit => rprt))
+    @test transform(emb, fitresult2, X) == transform(clf, fitresult, X)
+end

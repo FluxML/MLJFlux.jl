@@ -48,7 +48,7 @@ end
 
 MLJModelInterface.metadata_model(
     NeuralNetworkClassifier,
-    input_scitype = Union{AbstractMatrix{Continuous}, Table(Continuous, Finite)},
+    input_scitype = INPUT_SCITYPE,
     target_scitype = AbstractVector{<:Finite},
     load_path = "MLJFlux.NeuralNetworkClassifier",
 )
@@ -76,7 +76,7 @@ end
 
 MLJModelInterface.metadata_model(
     NeuralNetworkBinaryClassifier,
-    input_scitype = Union{AbstractMatrix{Continuous}, Table(Continuous, Finite)},
+    input_scitype = INPUT_SCITYPE,
     target_scitype = AbstractVector{<:Finite{2}},
     load_path = "MLJFlux.NeuralNetworkBinaryClassifier",
 )

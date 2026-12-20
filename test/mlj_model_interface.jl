@@ -1,5 +1,27 @@
 ModelType = MLJFlux.NeuralNetworkRegressor
 
+@testset "Count features" begin
+    X = [1 2; 3 1; 2 3; 4 2]
+    mixed = (n=X[:, 1], x=Float32.(X[:, 2]), c=categorical(["a", "b", "a", "b"]))
+    for T in (
+        MLJFlux.NeuralNetworkClassifier,
+        MLJFlux.NeuralNetworkBinaryClassifier,
+        MLJFlux.NeuralNetworkRegressor,
+        MLJFlux.MultitargetNeuralNetworkRegressor,
+    )
+        @test scitype(X) <: input_scitype(T)
+        @test scitype(mixed) <: input_scitype(T)
+    end
+
+    y = Float32[2, 1, 3, 0]
+    model = MLJFlux.NeuralNetworkRegressor(
+        builder=MLJFlux.Linear(σ=identity), epochs=1, batch_size=2, rng=123,
+    )
+    mach = machine(model, X, y; scitype_check_level=4)
+    fit!(mach, verbosity=0)
+    @test predict(mach, X) ≈ predict(mach, Float32.(X))
+end
+
 @testset "equality" begin
     model = MLJFlux.ImageClassifier()
     clone = deepcopy(model)

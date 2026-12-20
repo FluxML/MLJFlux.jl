@@ -3,7 +3,7 @@ abstract type MLJFluxDeterministic <: MLJModelInterface.Deterministic end
 
 const MLJFluxModel = Union{MLJFluxProbabilistic, MLJFluxDeterministic}
 
-const TABULAR_INPUT_SCITYPE = Union{
+const INPUT_SCITYPE = Union{
     AbstractMatrix{Continuous},
     AbstractMatrix{Count},
     Table(Continuous, Count, Finite),

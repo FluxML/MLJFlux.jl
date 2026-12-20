@@ -82,22 +82,22 @@ mutable struct MLP{N} <: MLJFlux.Builder
 end
 MLP(hidden, σ) = MLP(hidden, σ, 0.0)
 MLP(; hidden=(100,), σ=Flux.relu, dropout=0.0) = MLP(hidden, σ, dropout)
+ERR_DROPOUT_ARGS(p, N) = ArgumentError(
+    "`dropout` must be one number or have one value per hidden layer. "*
+    "Got $(length(p)) values for $N hidden layers. ")
 function MLJFlux.build(mlp::MLP, rng, n_in, n_out)
     init = Flux.glorot_uniform(rng)
     N = length(mlp.hidden)
     p = mlp.dropout isa Real ? ntuple(_ -> mlp.dropout, N) : mlp.dropout
-    length(p) == N || throw(ArgumentError(
-        "`dropout` must be one number or have one value per hidden layer. "*
-        "Got $(length(p)) values for $N hidden layers. "))
+    length(p) == N || throw(ERR_DROPOUT_ARGS(p, N))
 
     layers = Any[]
-    n = n_in
     for i ∈ 1:N
-        push!(layers, Flux.Dense(n, mlp.hidden[i], mlp.σ, init=init))
+        push!(layers, Flux.Dense(n_in, mlp.hidden[i], mlp.σ, init=init))
         p[i] > 0 && push!(layers, Flux.Dropout(p[i]; rng))
-        n = mlp.hidden[i]
+        n_in = mlp.hidden[i]
     end
-    push!(layers, Flux.Dense(n, n_out, init=init))
+    push!(layers, Flux.Dense(n_in, n_out, init=init))
 
     return Flux.Chain(layers...)
 end

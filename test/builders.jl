@@ -109,7 +109,7 @@ end
     @test size.(Flux.trainables(nn)) == [(4, 3), (4,), (4, 4), (4,), (2, 4), (2,)]
 
     # wrong number of values
-    @test_throws ArgumentError MLJFlux.build(
+    @test_throws MLJFlux.ERR_DROPOUT_ARGS((0.1,), 2) MLJFlux.build(
         MLJFlux.MLP(hidden = (4, 4), dropout = (0.1,)), rng, 3, 2)
 
     # same rng gives the same weights and the same dropout masks

@@ -21,7 +21,8 @@ end
         optimiser,
         optimiser_state,
         X,
-        y,
+        y;
+        rng=nothing,
     ) -> updated_chain, updated_optimiser_state, training_loss
 
 **Private method.**
@@ -37,20 +38,26 @@ Update the parameters of a Flux `chain`, where:
 - `X` and `y` are vectors of batches of the training data, as detailed
   in the [`MLJFlux.train`](@ref) document string.
 
+- if `rng` is an `AbstractRNG`, the batches are visited in a random order drawn from
+  `rng`; otherwise (the default `rng=nothing`) in their stored order.
+
 """
 function train_epoch(
     model,
     chain,
     optimiser_state,
     X,
-    y,
+    y;
+    rng=nothing,
     )
 
     loss = model.loss
     n_batches = length(y)
     training_loss = zero(Float32)
 
-    for i in 1:n_batches
+    # with an `rng`, visit the batches in a new random order:
+    order = isnothing(rng) ? (1:n_batches) : randperm(rng, n_batches)
+    for i in order
         batch_loss, gs = Flux.withgradient(chain) do m
             yhat = m(X[i])
             loss(yhat, y[i])
@@ -74,7 +81,8 @@ end
         epochs,
         verbosity,
         X,
-        y,
+        y;
+        rng=nothing,
     ) -> (updated_chain, updated_optimiser_state, history)
 
 **Private method.**
@@ -105,6 +113,9 @@ Both the `chain` and the data `(X, y)` must both live on a CPU or both
 live on a GPU. This `train` method takes no responsibility for data
 movement.
 
+If `rng` is an `AbstractRNG`, the batches are visited in a new random order in each epoch,
+drawn from `rng`. The default, `rng=nothing`, keeps the order fixed.
+
 # Return value
 
 Returns `(updated_chain, updated_optimiser_state, history)`, where `updated_chain` is a
@@ -119,7 +130,8 @@ function train(
     epochs,
     verbosity,
     X,
-    y,
+    y;
+    rng=nothing,
     )
 
     loss = model.loss
@@ -141,7 +153,8 @@ function train(
             chain,
             optimiser_state,
             X,
-            y,
+            y;
+            rng,
         )
         verbosity < 2 ||
             @info "Loss is $(round(current_loss; sigdigits=4))"

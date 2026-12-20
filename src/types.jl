@@ -332,7 +332,7 @@ $LEARNING_RATE_DOC
 
 - `shuffle::Bool=false`: If `true`, the order of the batches is shuffled at the start of
   every epoch, using a random number generator seeded from `rng`. The batches themselves
-  are not changed. With the default `batch_size=1`, this is the same as shuffling the rows.
+  are not changed. With the default `batch_size=1`, this is the same as shuffling the observations.
 
 - `lambda::Float64=0`: The strength of the weight regularization penalty. Can be any value
   in the range `[0, ∞)`. Note the history reports unpenalized losses.
@@ -531,7 +531,7 @@ $LEARNING_RATE_DOC
 
 - `shuffle::Bool=false`: If `true`, the order of the batches is shuffled at the start of
   every epoch, using a random number generator seeded from `rng`. The batches themselves
-  are not changed. With the default `batch_size=1`, this is the same as shuffling the rows.
+  are not changed. With the default `batch_size=1`, this is the same as shuffling the observations.
 
 - `lambda::Float64=0`: The strength of the weight regularization penalty. Can be any value
   in the range `[0, ∞)`.
@@ -747,7 +747,7 @@ $LEARNING_RATE_DOC
 
 - `shuffle::Bool=false`: If `true`, the order of the batches is shuffled at the start of
   every epoch, using a random number generator seeded from `rng`. The batches themselves
-  are not changed. With the default `batch_size=1`, this is the same as shuffling the rows.
+  are not changed. With the default `batch_size=1`, this is the same as shuffling the observations.
 
 - `lambda::Float64=0`: The strength of the weight regularization penalty. Can be any value
   in the range `[0, ∞)`. Note the history reports unpenalized losses.
@@ -991,7 +991,7 @@ $LEARNING_RATE_DOC
 
 - `shuffle::Bool=false`: If `true`, the order of the batches is shuffled at the start of
   every epoch, using a random number generator seeded from `rng`. The batches themselves
-  are not changed. With the default `batch_size=1`, this is the same as shuffling the rows.
+  are not changed. With the default `batch_size=1`, this is the same as shuffling the observations.
 
 - `lambda::Float64=0`: The strength of the weight regularization penalty. Can be any value
   in the range `[0, ∞)`. Note the history reports unpenalized losses.
@@ -1229,7 +1229,7 @@ $LEARNING_RATE_DOC
 
 - `shuffle::Bool=false`: If `true`, the order of the batches is shuffled at the start of
   every epoch, using a random number generator seeded from `rng`. The batches themselves
-  are not changed. With the default `batch_size=1`, this is the same as shuffling the rows.
+  are not changed. With the default `batch_size=1`, this is the same as shuffling the observations.
 
 - `lambda::Float64=0`: The strength of the weight regularization penalty. Can be any value
   in the range `[0, ∞)`. Note the history reports unpenalized losses.

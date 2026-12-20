@@ -57,7 +57,7 @@ clf4 = XGBoostClassifier();
 
 # Instead of just comparing with four models with the default/given hyperparameters, we
 # will give `XGBoostClassifier` an unfair advantage By wrapping it in a `TunedModel` that
-# considers the best learning rate η for the model.
+# considers the best learning rate `eta` for the model.
 
 r1 = range(clf4, :eta, lower=0.01, upper=0.5, scale=:log10)
 tuned_model_xg = TunedModel(
@@ -73,32 +73,29 @@ tuned_model_xg = TunedModel(
 
 # ### Comparing the models
 
-# We simply pass the four models to the `models` argument of the `TunedModel` construct
+# Recall that we can evaluate a single model using the `evaluate` command. However, one
+# can also provide `evaluate` with a vector of models to compare, optionally tagging the
+# models with descriptive names for better display of the results, as shown below:
 
-tuned_model = TunedModel(
-    models=[clf1, clf2, clf3, tuned_model_xg],
-    tuning=Explicit(),
+models = [
+    "Multilayer Perceptron" => clf1,
+    "Bayesian LDA" => clf2,
+    "Random Forest" => clf3,
+    "Tuned Gradient Booster" => tuned_model_xg,
+]
+
+performance_evaluations = evaluate(
+    models, X, y;
     resampling=CV(nfolds=2, rng=stable_rng()),
     repeats=5,
-    measure=cross_entropy,
+    measures=[log_loss, brier_loss, accuracy],
+    verbosity=0,
 );
 
 # Notice here we are using 5 x 2 Monte Carlo cross-validation.
 
-# Then wrapping our tuned model in a machine and fitting it.
+# A vector of `PerformanceEvaluation` objects is returned. To get an executive summary, we
+# can do this:
 
-mach = machine(tuned_model, X, y);
-fit!(mach, verbosity=0);
+describe.(performance_evaluations) |> DataFrame |> println
 
-# Now let's see the history for more details on the performance for each of the models
-history = report(mach).history
-history_df = DataFrame(
-    mlp = [x.model for x in history],
-    measurement = [
-        x.evaluation.measurement[1] ±
-            x.evaluation.uncertainty_radius_95[1] for x in history
-                ],
-)
-sort!(history_df, [order(:measurement)])
-
-# This is Occam's razor in practice.

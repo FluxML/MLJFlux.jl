@@ -55,7 +55,7 @@ model = NeuralNetworkClassifier(
 )
 ```
 
-Wrap in "iteration controls" (here "loss" is a validation, i.e., out-of-sample loss):
+Next we wrap in "iteration controls". Here "loss" is a validation (out-of-sample loss).
 
 ```julia
 controls = [

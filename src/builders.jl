@@ -42,6 +42,8 @@ number of input and output nodes is determined from the data.
 Each layer is initialized using `Flux.glorot_uniform(rng)`, where `rng` is inferred from
 the `rng` field of the MLJFlux model.
 
+See also [`MLP`](@ref), for any number of hidden layers and per-layer dropout.
+
 """
 mutable struct Short <: Builder
     n_hidden::Int     # if zero use geometric mean of input/output
@@ -73,6 +75,8 @@ network has no dropout layers.
 
 Each layer is initialized using `Flux.glorot_uniform(rng)`, where `rng` is inferred from
 the `rng` field of the MLJFlux model. The same `rng` is passed to the `Dropout` layers.
+
+See also [`Short`](@ref), which chooses the hidden layer size from the data.
 
 """
 mutable struct MLP{N} <: MLJFlux.Builder

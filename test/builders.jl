@@ -86,3 +86,39 @@ end
     @test length(nn.layers) == 3
     @test size(nn.layers[1].weight) == (2, 3)
 end
+
+@testset_accelerated "MLP with dropout (#255)" accel begin
+    rng = StableRNGs.StableRNG(123)
+
+    # default: no Dropout layers, same chain as before
+    nn = MLJFlux.build(MLJFlux.MLP(hidden = (2, 2)), rng, 3, 3)
+    @test !any(l -> l isa Flux.Dropout, nn.layers)
+    @test length(nn.layers) == 3
+    @test MLJFlux.MLP((2, 2), Flux.relu).dropout == 0.0
+
+    # one number: Dropout after every hidden layer
+    nn = MLJFlux.build(MLJFlux.MLP(hidden = (4, 4), dropout = 0.3), rng, 3, 2)
+    @test length(nn.layers) == 5
+    @test nn.layers[2] isa Flux.Dropout && nn.layers[2].p == 0.3
+    @test nn.layers[4] isa Flux.Dropout && nn.layers[4].p == 0.3
+
+    # one value per hidden layer, 0 means no Dropout there
+    nn = MLJFlux.build(MLJFlux.MLP(hidden = (4, 4), dropout = (0.0, 0.2)), rng, 3, 2)
+    @test length(nn.layers) == 4
+    @test nn.layers[3] isa Flux.Dropout && nn.layers[3].p == 0.2
+    @test size.(Flux.trainables(nn)) == [(4, 3), (4,), (4, 4), (4,), (2, 4), (2,)]
+
+    # wrong number of values
+    @test_throws MLJFlux.ERR_DROPOUT_ARGS((0.1,), 2) MLJFlux.build(
+        MLJFlux.MLP(hidden = (4, 4), dropout = (0.1,)), rng, 3, 2)
+
+    # same rng gives the same weights and the same dropout masks
+    builder = MLJFlux.MLP(hidden = (4, 4), dropout = 0.5)
+    nn1 = MLJFlux.build(builder, StableRNGs.StableRNG(1), 3, 2)
+    nn2 = MLJFlux.build(builder, StableRNGs.StableRNG(1), 3, 2)
+    x = rand(Float32, 3)
+    @test nn1(x) ≈ nn2(x)
+    Flux.trainmode!(nn1)
+    Flux.trainmode!(nn2)
+    @test nn1(x) ≈ nn2(x)
+end

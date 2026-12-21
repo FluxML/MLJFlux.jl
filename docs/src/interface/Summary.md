@@ -138,7 +138,7 @@ CPU at then conclusion of `fit!`, and made available as
 
 | Builder                                                       | Description                                                              |
 |:--------------------------------------------------------------|:-------------------------------------------------------------------------|
-| [`MLJFlux.MLP`](@ref)`(hidden=(10,))`                         | General multi-layer perceptron                                           |
+| [`MLJFlux.MLP`](@ref)`(hidden=(10,), dropout=0.0)`            | General multi-layer perceptron, with optional dropout after hidden layers |
 | [`MLJFlux.Short`](@ref)`(n_hidden=0, dropout=0.5, σ=sigmoid)` | Fully connected network with one hidden layer and dropout                |
 | [`MLJFlux.Linear`](@ref)`(σ=relu)`                            | Vanilla linear network with no hidden layers and activation function `σ` |
 | [`MLJFlux.@builder`](@ref)                                            | Macro for customized builders                                            |

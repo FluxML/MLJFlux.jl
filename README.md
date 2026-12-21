@@ -55,17 +55,17 @@ model = NeuralNetworkClassifier(
 )
 ```
 
-Wrap in "iteration controls":
+Wrap in "iteration controls" (here "loss" is a validation (out-of-sample) loss):
 
 ```julia
 controls = [
     Step(1),               # Apply controls every epoch
     NumberLimit(1000),     # Don't train for more than 1000 control cycles (= epochs)
-    Patience(4),           # Stop after 4 iterations of deteriation in validation loss
+    Patience(4),           # Stop after 4 increases of the loss
     NumberSinceBest(5),    # Or if the best loss occurred 5 iterations ago
     TimeLimit(30/60),      # Or if 30 minutes has passed
     WithModelDo(model -> (model.eta *= 0.95)), # Exponential learning rate decay
-    WithLossDo(),          # To get a trace of the validation loss
+    WithLossDo(),          # To get a trace of the loss
     WithTrainingLossesDo() # To get a trace of the training loss
 ]
 

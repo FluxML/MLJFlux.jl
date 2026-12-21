@@ -1,4 +1,4 @@
-# # Early Stopping with MLJ
+# # Early Stopping with MLJFlux
 
 # This demonstration is available as a Jupyter notebook or julia script
 # [here](https://github.com/FluxML/MLJFlux.jl/tree/dev/docs/src/common_workflows/early_stopping).
@@ -21,7 +21,7 @@ using Plots             # To visualize training
 import Optimisers       # native Flux.jl optimisers no longer supported
 using StableRNGs        # for reproducibility across Julia versions
 
-stable_rng() = StableRNGs.StableRNG(123)
+stable_rng() = StableRNGs.StableRNG(123);
 
 # ### Loading and Splitting the Data
 
@@ -44,29 +44,32 @@ clf = NeuralNetworkClassifier(
 
 # ### Wrapping it in an IteratedModel
 
-# Let's start by defining the condition that can cause the model to early stop.
-stop_conditions = [
-    Step(1),            # Repeatedly train for one iteration
-    NumberLimit(100),   # Don't train for more than 100 iterations
-    Patience(5),        # Stop after 5 iterations of disimprovement in validation loss
-    NumberSinceBest(9), # Or if the best loss occurred 9 iterations ago
-    TimeLimit(30/60),   # Or if 30 minutes passed
+# The first # Let's start by defining the condition that can cause the model to early stop.
+controls = [
+    Step(1),                # Repeatedly train for one iteration
+    WithLossDo(),           # To record a trace for the validiation loss
+    WithTrainingLossesDo(), # To record a trace for the training loss
+    NumberLimit(100),       # Don't train for more than 100 iterations
+    Patience(5),            # Stop after 5 iterations of deterioration of validation loss
+    NumberSinceBest(9),     # Or if the best loss occurred 9 iterations ago
+    TimeLimit(30/60),       # Or if 30 minutes passed
 ]
 
-# We can also define callbacks. Here we want to store the validation loss for each iteration
-validation_losses = []
-callbacks = [
-    WithLossDo(loss->push!(validation_losses, loss)),
-]
+# `WithLossDo` and `WithTrainingLossesDo` are examples of callbacks, but here no callback
+# functions are specified. Including these controls ensures a corresponding trace is
+# recorded, which is all we need here. For live reporting, you could specify functions to
+# write to the losses to some user-constructed container; see [Live Training with
+# MLJFlux](@ref) for an example.
 
-# Construct the iterated model and pass to it the stop_conditions and the callbacks:
+# Construct the iterated model, passing it the above controls:
+
 iterated_model = IteratedModel(
-    model=clf,
-    resampling=Holdout(fraction_train=0.7); # loss and stopping are based on out-of-sample
+    clf;
+    resampling=Holdout(fraction_train=0.7), # loss and stopping are based on out-of-sample
     measures=log_loss,
     iteration_parameter=:(epochs),
-    controls=vcat(stop_conditions, callbacks),
-    retrain=false            # no need to retrain on all data at the end
+    controls,
+    retrain=false,           # no need to retrain on all data at the end
 );
 
 # You can see more advanced stopping conditions as well as how to involve callbacks in the
@@ -75,16 +78,24 @@ iterated_model = IteratedModel(
 # ### Training with Early Stopping
 
 # At this point, all we need is to fit the model and iteration controls will be
-# automatically handled
+# automatically handled:
 
 mach = machine(iterated_model, X, y)
 fit!(mach)
-## We can get the training losses like so
-training_losses = report(mach).model_report.training_losses;
+
+# We extract the losses from recorded control traces:
+
+traces = report(mach).traces
+
+#-
+
+losses = traces[2].loss;                   # validation losses
+training_losses = traces[3].training_loss; 
+
 
 # ### Results
 
 # We can see that the model converged after 100 iterations.
 
 plot(training_losses, label="Training Loss", linewidth=2)
-plot!(validation_losses, label="Validation Loss", linewidth=2, size=(800,400))
+plot!(losses, label="Validation Losses", linewidth=2, size=(800,400))

@@ -3,6 +3,12 @@ abstract type MLJFluxDeterministic <: MLJModelInterface.Deterministic end
 
 const MLJFluxModel = Union{MLJFluxProbabilistic, MLJFluxDeterministic}
 
+const INPUT_SCITYPE = Union{
+    AbstractMatrix{Continuous},
+    AbstractMatrix{Count},
+    Table(Continuous, Count, Finite),
+}
+
 for Model in [:NeuralNetworkClassifier, :NeuralNetworkBinaryClassifier]
 
     # default settings that are not equal across models
@@ -17,9 +23,11 @@ for Model in [:NeuralNetworkClassifier, :NeuralNetworkBinaryClassifier]
             builder::B
             finaliser::F
             optimiser::O   # mutable struct from Flux/src/optimise/optimisers.jl
+            eta::Float64 # overrides all rates in `optimiser` if non-zero
             loss::L        # can be called as in `loss(yhat, y)`
             epochs::Int    # number of epochs
             batch_size::Int  # size of a batch
+            shuffle::Bool  # reorder the batches each epoch
             lambda::Float64  # regularization strength
             alpha::Float64   # regularizaton mix (0 for all l2, 1 for all l1)
             rng::Union{AbstractRNG, Int64}
@@ -32,9 +40,12 @@ for Model in [:NeuralNetworkClassifier, :NeuralNetworkBinaryClassifier]
             ; builder::B = Short(),
             finaliser::F = $default_finaliser,
             optimiser::O = Optimisers.Adam(),
+            learning_rate=0.0,
+            eta=learning_rate,
             loss::L = $default_loss,
             epochs = 10,
             batch_size = 1,
+            shuffle = false,
             lambda = 0,
             alpha = 0,
             rng = Random.default_rng(),
@@ -47,9 +58,11 @@ for Model in [:NeuralNetworkClassifier, :NeuralNetworkBinaryClassifier]
                 builder,
                 finaliser,
                 optimiser,
+                eta,
                 loss,
                 epochs,
                 batch_size,
+                shuffle,
                 lambda,
                 alpha,
                 rng,
@@ -74,9 +87,11 @@ for Model in [:NeuralNetworkRegressor, :MultitargetNeuralNetworkRegressor]
         mutable struct $Model{B, O, L} <: MLJFluxDeterministic
             builder::B
             optimiser::O  # mutable struct from Flux/src/optimise/optimisers.jl
+            eta::Float64 # overrides all rates in `optimiser` if non-zero
             loss::L       # can be called as in `loss(yhat, y)`
             epochs::Int   # number of epochs
             batch_size::Int # size of a batch
+            shuffle::Bool  # reorder the batches each epoch
             lambda::Float64 # regularization strength
             alpha::Float64  # regularizaton mix (0 for all l2, 1 for all l1)
             rng::Union{AbstractRNG, Integer}
@@ -88,9 +103,12 @@ for Model in [:NeuralNetworkRegressor, :MultitargetNeuralNetworkRegressor]
         function $Model(
             ; builder::B = Linear(),
             optimiser::O = Optimisers.Adam(),
+            learning_rate=0.0,
+            eta=learning_rate,
             loss::L = Flux.mse,
             epochs = 10,
             batch_size = 1,
+            shuffle = false,
             lambda = 0,
             alpha = 0,
             rng = Random.default_rng(),
@@ -102,9 +120,11 @@ for Model in [:NeuralNetworkRegressor, :MultitargetNeuralNetworkRegressor]
             model = $Model{B, O, L}(
                 builder,
                 optimiser,
+                eta,
                 loss,
                 epochs,
                 batch_size,
+                shuffle,
                 lambda,
                 alpha,
                 rng,
@@ -132,9 +152,11 @@ mutable struct ImageClassifier{B, F, O, L} <: MLJFluxProbabilistic
     builder::B
     finaliser::F
     optimiser::O
+    eta::Float64 # overrides all rates in `optimiser` if non-zero
     loss::L
     epochs::Int
     batch_size::Int
+    shuffle::Bool
     lambda::Float64
     alpha::Float64
     rng::Union{AbstractRNG, Int64}
@@ -146,9 +168,12 @@ function ImageClassifier(
     ; builder::B = image_builder(VGGHack),
     finaliser::F = Flux.softmax,
     optimiser::O = Optimisers.Adam(),
+    learning_rate=0.0,
+    eta=learning_rate,
     loss::L = Flux.crossentropy,
     epochs = 10,
     batch_size = 1,
+    shuffle = false,
     lambda = 0,
     alpha = 0,
     rng = Random.default_rng(),
@@ -159,9 +184,11 @@ function ImageClassifier(
         builder,
         finaliser,
         optimiser,
+        eta,
         loss,
         epochs,
         batch_size,
+        shuffle,
         lambda,
         alpha,
         rng,
@@ -192,7 +219,7 @@ MMI.metadata_pkg.(
 )
 
 const MODELSUPPORTDOC = """
-In addition to features with `Continuous` scientific element type, this model supports
+In addition to `Continuous` and `Count` features, this model supports
 categorical features in the input table. If present, such features are embedded into dense
 vectors by the use of an additional `EntityEmbedderLayer` layer after the input, as described in
 Entity Embeddings of Categorical Variables by Cheng Guo, Felix Berkhahn arXiv, 2016.
@@ -200,13 +227,12 @@ Entity Embeddings of Categorical Variables by Cheng Guo, Felix Berkhahn arXiv, 2
 
 const XDOC = """
 
-- `X` provides input features and is either: (i) a `Matrix` with `Continuous` element
-  scitype (typically `Float32`); or (ii) a table of input features (eg, a `DataFrame`)
-  whose columns have `Continuous`, `Multiclass` or `OrderedFactor` element scitype; check
-  column scitypes with `schema(X)`.  If any `Multiclass` or `OrderedFactor` features
-  appear, the constructed network will use an `EntityEmbedderLayer` layer to transform
-  them into dense vectors. If `X` is a `Matrix`, it is assumed that columns correspond to
-  features and rows corresponding to observations.
+- `X` is a matrix with `Continuous` or `Count` element scitype, or a table whose columns
+  have `Continuous`, `Count`, `Multiclass` or `OrderedFactor` element scitype. Rows are
+  observations and columns are features. Check column scitypes with `schema(X)`.
+  The model converts numeric features, including integer counts, to `Float32` for
+  training and prediction. An `EntityEmbedderLayer` maps categorical features to dense
+  vectors.
 
 """
 
@@ -226,6 +252,16 @@ const TRANSFORMDOC = """
   was trained on an input `X` that lacks categorical features.
 """
 
+const LEARNING_RATE_DOC = """
+- `eta=0.0` (alias: `learning_rate`): Learning rate override. If non-zero, this overrides
+  the learning rate specified in `optimiser`, which is typically a field named `eta`
+  also. Useful when wrapping an MLJFlux model in MLJ's `TunedModel` with a range of
+  learning rates, and for defining a learning rate schedule, using MLJ's `IteratedModel`
+  wrapper with the `WithModelDo` callback control. If `optimiser` is a chain of optimisers
+  with multiple learning rates, then all rates are uniformly overridden. (The exact
+  mechanism is `Optimisers.adjust!(optimiser_state, eta)`.)
+"""
+
 # # DOCSTRINGS
 
 """
@@ -233,7 +269,7 @@ $(MMI.doc_header(NeuralNetworkClassifier))
 
 `NeuralNetworkClassifier` is for training a data-dependent Flux.jl neural network
 for making probabilistic predictions of a `Multiclass` or `OrderedFactor` target,
-given a table of `Continuous` features. Users provide a recipe for constructing
+given a table of features. Users provide a recipe for constructing
  the network, based on properties of the data that is encountered, by specifying
  an appropriate `builder`. See MLJFlux documentation for more on builders.
 
@@ -267,6 +303,8 @@ Train the machine with `fit!(mach, rows=...)`.
   the optimizer), a good rule of thumb is to start out at `10e-3`, and tune using powers
   of `10` between `1` and `1e-7`.
 
+$LEARNING_RATE_DOC
+
 - `loss=Flux.crossentropy`: The loss function which the network will optimize. Should be a
   function which can be called in the form `loss(yhat, y)`.  Possible loss functions are
   listed in [the Flux loss function
@@ -297,6 +335,10 @@ Train the machine with `fit!(mach, rows=...)`.
   `512`. Increassing batch size may accelerate training if `acceleration=CUDALibs()` and a
   GPU is available.
 
+- `shuffle::Bool=false`: If `true`, the order of the batches is shuffled at the start of
+  every epoch, using a random number generator seeded from `rng`. The batches themselves
+  are not changed. With the default `batch_size=1`, this is the same as shuffling the observations.
+
 - `lambda::Float64=0`: The strength of the weight regularization penalty. Can be any value
   in the range `[0, ∞)`. Note the history reports unpenalized losses.
 
@@ -307,8 +349,8 @@ Train the machine with `fit!(mach, rows=...)`.
   training. The default is `Random.default_rng()`.
 
 - `optimizer_changes_trigger_retraining::Bool=false`: Defines what happens when re-fitting
-  a machine if the associated optimiser has changed. If `true`, the associated machine
-  will retrain from scratch on `fit!` call, otherwise it will not.
+  a machine if the associated `optimiser` or `eta` has changed. If `true`, the
+  associated machine will retrain from scratch on `fit!` call, otherwise it will not.
 
 - `acceleration::AbstractResource=CPU1()`: Defines on what hardware training is done. For
   Training on GPU, use `CUDALibs()`.
@@ -425,7 +467,7 @@ $(MMI.doc_header(NeuralNetworkBinaryClassifier))
 
 `NeuralNetworkBinaryClassifier` is for training a data-dependent Flux.jl neural network
 for making probabilistic predictions of a binary (`Multiclass{2}` or `OrderedFactor{2}`) target,
-given a table of `Continuous` features. Users provide a recipe for constructing
+given a table of features. Users provide a recipe for constructing
  the network, based on properties of the data that is encountered, by specifying
  an appropriate `builder`. See MLJFlux documentation for more on builders.
 
@@ -460,6 +502,8 @@ Train the machine with `fit!(mach, rows=...)`.
   learning rate (the update rate of the optimizer), a good rule of thumb is to start out
   at `10e-3`, and tune using powers of `10` between `1` and `1e-7`.
 
+$LEARNING_RATE_DOC
+
 - `loss=Flux.binarycrossentropy`: The loss function which the network will optimize. Should be a
   function which can be called in the form `loss(yhat, y)`.  Possible loss functions are
   listed in [the Flux loss function
@@ -490,6 +534,10 @@ Train the machine with `fit!(mach, rows=...)`.
   `512`. Increassing batch size may accelerate training if `acceleration=CUDALibs()` and a
   GPU is available.
 
+- `shuffle::Bool=false`: If `true`, the order of the batches is shuffled at the start of
+  every epoch, using a random number generator seeded from `rng`. The batches themselves
+  are not changed. With the default `batch_size=1`, this is the same as shuffling the observations.
+
 - `lambda::Float64=0`: The strength of the weight regularization penalty. Can be any value
   in the range `[0, ∞)`.
 
@@ -500,8 +548,8 @@ Train the machine with `fit!(mach, rows=...)`.
   training.
 
 - `optimizer_changes_trigger_retraining::Bool=false`: Defines what happens when re-fitting
-  a machine if the associated optimiser has changed. If `true`, the associated machine
-  will retrain from scratch on `fit!` call, otherwise it will not.
+  a machine if the associated `optimiser` or `eta` has changed. If `true`, the
+  associated machine will retrain from scratch on `fit!` call, otherwise it will not.
 
 - `acceleration::AbstractResource=CPU1()`: Defines on what hardware training is done. For
   Training on GPU, use `CUDALibs()`.
@@ -670,6 +718,8 @@ Train the machine with `fit!(mach, rows=...)`.
   the optimizer), a good rule of thumb is to start out at `10e-3`, and tune using powers
   of `10` between `1` and `1e-7`.
 
+$LEARNING_RATE_DOC
+
 - `loss=Flux.crossentropy`: The loss function which the network will optimize. Should be a
   function which can be called in the form `loss(yhat, y)`.  Possible loss functions are
   listed in [the Flux loss function
@@ -700,6 +750,10 @@ Train the machine with `fit!(mach, rows=...)`.
   512. Increassing batch size may accelerate training if `acceleration=CUDALibs()` and a
   GPU is available.
 
+- `shuffle::Bool=false`: If `true`, the order of the batches is shuffled at the start of
+  every epoch, using a random number generator seeded from `rng`. The batches themselves
+  are not changed. With the default `batch_size=1`, this is the same as shuffling the observations.
+
 - `lambda::Float64=0`: The strength of the weight regularization penalty. Can be any value
   in the range `[0, ∞)`. Note the history reports unpenalized losses.
 
@@ -710,8 +764,8 @@ Train the machine with `fit!(mach, rows=...)`.
   training. The default is `Random.default_rng()`.
 
 - `optimizer_changes_trigger_retraining::Bool=false`: Defines what happens when re-fitting
-  a machine if the associated optimiser has changed. If `true`, the associated machine
-  will retrain from scratch on `fit!` call, otherwise it will not.
+  a machine if the associated `optimiser` or `eta` has changed. If `true`, the
+  associated machine will retrain from scratch on `fit!` call, otherwise it will not.
 
 - `acceleration::AbstractResource=CPU1()`: Defines on what hardware training is done. For
   Training on GPU, use `CUDALibs()`.
@@ -881,7 +935,7 @@ ImageClassifier
 $(MMI.doc_header(NeuralNetworkRegressor))
 
 `NeuralNetworkRegressor` is for training a data-dependent Flux.jl neural network to
-predict a `Continuous` target, given a table of `Continuous` features. Users provide a
+predict a `Continuous` target, given a table of features. Users provide a
 recipe for constructing the network, based on properties of the data that is encountered,
 by specifying an appropriate `builder`. See MLJFlux documentation for more on builders.
 
@@ -915,6 +969,8 @@ Train the machine with `fit!(mach, rows=...)`.
   the optimizer), a good rule of thumb is to start out at `10e-3`, and tune using powers
   of `10` between `1` and `1e-7`.
 
+$LEARNING_RATE_DOC
+
 - `loss=Flux.mse`: The loss function which the network will optimize. Should be a function
   which can be called in the form `loss(yhat, y)`.  Possible loss functions are listed in
   [the Flux loss function documentation](https://fluxml.ai/Flux.jl/stable/models/losses/).
@@ -938,6 +994,10 @@ Train the machine with `fit!(mach, rows=...)`.
   `512`. Increasing batch size may accelerate training if `acceleration=CUDALibs()` and a
   GPU is available.
 
+- `shuffle::Bool=false`: If `true`, the order of the batches is shuffled at the start of
+  every epoch, using a random number generator seeded from `rng`. The batches themselves
+  are not changed. With the default `batch_size=1`, this is the same as shuffling the observations.
+
 - `lambda::Float64=0`: The strength of the weight regularization penalty. Can be any value
   in the range `[0, ∞)`. Note the history reports unpenalized losses.
 
@@ -948,8 +1008,8 @@ Train the machine with `fit!(mach, rows=...)`.
   training. The default is `Random.default_rng()`.
 
 - `optimizer_changes_trigger_retraining::Bool=false`: Defines what happens when re-fitting
-  a machine if the associated optimiser has changed. If `true`, the associated machine
-  will retrain from scratch on `fit!` call, otherwise it will not.
+  a machine if the associated `optimiser` or `eta` has changed. If `true`, the
+  associated machine will retrain from scratch on `fit!` call, otherwise it will not.
 
 - `acceleration::AbstractResource=CPU1()`: Defines on what hardware training is done. For
   Training on GPU, use `CUDALibs()`.
@@ -1113,7 +1173,7 @@ $(MMI.doc_header(MultitargetNeuralNetworkRegressor))
 
 `MultitargetNeuralNetworkRegressor` is for training a data-dependent Flux.jl neural
 network to predict a multi-valued `Continuous` target, represented as a table, given a
-table of `Continuous` features. Users provide a recipe for constructing the network, based
+table of features. Users provide a recipe for constructing the network, based
 on properties of the data that is encountered, by specifying an appropriate `builder`. See
 MLJFlux documentation for more on builders.
 
@@ -1147,6 +1207,8 @@ $XDOC
   the optimizer), a good rule of thumb is to start out at `10e-3`, and tune using powers
   of `10` between `1` and `1e-7`.
 
+$LEARNING_RATE_DOC
+
 - `loss=Flux.mse`: The loss function which the network will optimize. Should be a function
   which can be called in the form `loss(yhat, y)`.  Possible loss functions are listed in
   [the Flux loss function documentation](https://fluxml.ai/Flux.jl/stable/models/losses/).
@@ -1170,6 +1232,10 @@ $XDOC
   `512`. Increassing batch size may accelerate training if `acceleration=CUDALibs()` and a
   GPU is available.
 
+- `shuffle::Bool=false`: If `true`, the order of the batches is shuffled at the start of
+  every epoch, using a random number generator seeded from `rng`. The batches themselves
+  are not changed. With the default `batch_size=1`, this is the same as shuffling the observations.
+
 - `lambda::Float64=0`: The strength of the weight regularization penalty. Can be any value
   in the range `[0, ∞)`. Note the history reports unpenalized losses.
 
@@ -1180,8 +1246,8 @@ $XDOC
   training. The default is `Random.default_rng()`.
 
 - `optimizer_changes_trigger_retraining::Bool=false`: Defines what happens when re-fitting
-  a machine if the associated optimiser has changed. If `true`, the associated machine
-  will retrain from scratch on `fit!` call, otherwise it will not.
+  a machine if the associated `optimiser` or `eta` has changed. If `true`, the
+  associated machine will retrain from scratch on `fit!` call, otherwise it will not.
 
 - `acceleration::AbstractResource=CPU1()`: Defines on what hardware training is done. For
   Training on GPU, use `CUDALibs()`.

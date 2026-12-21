@@ -12,7 +12,7 @@ Pkg.instantiate();     #!md
 
 # ### Basic Imports
 
-using MLJ
+using MLJBase, StatisticalMeasures, MLJIteration
 using Flux
 import Optimisers
 using StableRNGs        # for reproducibility across Julia versions
@@ -34,8 +34,6 @@ X = fmap(column-> Float32.(column), X) # Flux prefers Float32 data
 # Now let's construct our model. This follows a similar setup to the one followed in the
 # [Quick Start](../../index.md#Quick-Start).
 
-NeuralNetworkClassifier = @load NeuralNetworkClassifier pkg=MLJFlux
-
 clf = NeuralNetworkClassifier(
     builder=MLJFlux.MLP(; hidden=(5,4), σ=Flux.relu),
     optimiser=Optimisers.Adam(0.01),
@@ -48,37 +46,50 @@ clf = NeuralNetworkClassifier(
 # Now let's wrap this in an iterated model. We will use a callback that makes a plot for
 # validation losses each iteration.
 
-stop_conditions = [
-    Step(1),            # Repeatedly train for one iteration
-    NumberLimit(100),   # Don't train for more than 100 iterations
-]
-
+# initialize the out-of-sample losses:
 validation_losses =  []
-gr(reuse=true)                  # use the same window for plots
+
+gr(reuse=true)                  # re-use the same window for plots
 function plot_loss(loss)
     push!(validation_losses, loss)
     display(plot(validation_losses, label="validation loss", xlim=(1, 100)))
     sleep(.01)  # to catch up with the plots while they are being generated
 end
 
-callbacks = [ WithLossDo(plot_loss),]
-
-iterated_model = IteratedModel(
+controls = [
+    Step(1),               # One iteration between each control cycle
+    NumberLimit(100),      # Don't train for more than 100 iterations
+    WithLossDo(plot_loss), # callback
+]
+iterated_model = IteratedModel(;
     model=clf,
     resampling=Holdout(),
     measures=log_loss,
     iteration_parameter=:(epochs),
-    controls=vcat(stop_conditions, callbacks),
+    controls,
     retrain=true,
 )
 
 
 # ### Live Training
-# Simply fitting the model is all we need
+
+# Fitting the model will now generate live plots as training proceeds.
 
 mach = machine(iterated_model, X, y)
 fit!(mach)
 validation_losses
+
+# Comparison with internal control trace:
+
+traces = report(mach).traces
+
+#-
+
+traces[3]
+
+#-
+
+traces[3].loss ≈ validation_losses
 
 # Note that the wrapped model sets aside some data on which to make out-of-sample
 # estimates of the loss, which is how `validation_losses` are calculated. But if we use

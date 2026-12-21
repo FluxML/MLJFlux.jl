@@ -47,6 +47,10 @@ function MLJModelInterface.clean!(model::MLJFluxModel)
             "on an RNG during training, such as `Dropout`. Consider using " *
             " `Random.default_rng()` instead. `"
     end
+    if model.eta < 0
+        warning *= "Need `eta ≥ 0. Resetting `eta = 0`. "
+        model.eta = 0.0
+    end 
     # TODO: This could be removed in next breaking release (0.6.0):
     model.optimiser isa Flux.Optimise.AbstractOptimiser && throw(ERR_BAD_OPTIMISER)
 
@@ -113,6 +117,9 @@ function MLJModelInterface.fit(model::MLJFluxModel,
     # Train model with Flux
     nbatches = length(data[2])
     optimiser_state = setup_regularized_optimiser(model, nbatches, chain)
+    # shuffling gets its own rng, seeded from `rng`, so that a warm restart gives the
+    # same result as training in one go (Dropout layers keep a reference to `rng`):
+    shuffle_rng = model.shuffle ? Random.Xoshiro(rand(rng, UInt)) : nothing
     chain, optimiser_state, history = train(
         model,
         chain,
@@ -120,7 +127,8 @@ function MLJModelInterface.fit(model::MLJFluxModel,
         model.epochs,
         verbosity,
         data[1],
-        data[2],
+        data[2];
+        rng=shuffle_rng,
     )
 
     # Extract embedding matrices
@@ -133,7 +141,7 @@ function MLJModelInterface.fit(model::MLJFluxModel,
         history,
         shape,
         optimiser_state,
-        deepcopy(rng),
+        isnothing(shuffle_rng) ? nothing : copy(shuffle_rng),
         move,
         entityprops,
         entityemb_output_dim,
@@ -168,7 +176,7 @@ function MLJModelInterface.update(model::MLJFluxModel,
     old_history,
     shape,
     optimiser_state,
-    rng,
+    shuffle_rng,
     move,
     entityprops,
     entityemb_output_dim,
@@ -182,12 +190,12 @@ function MLJModelInterface.update(model::MLJFluxModel,
     # Decide whether optimiser should trigger retraining from scratch
     optimiser_flag =
         model.optimiser_changes_trigger_retraining &&
-        model.optimiser != old_model.optimiser
+        (model.optimiser != old_model.optimiser || model.eta != old_model.eta)
 
     # Decide whether to retrain from scratch
     keep_chain =
         !optimiser_flag && model.epochs >= old_model.epochs &&
-        MLJModelInterface.is_same_except(model, old_model, :optimiser, :epochs)
+        MLJModelInterface.is_same_except(model, old_model, :optimiser, :eta, :epochs)
 
     # Use old chain if not retraining from scratch or reconstruct and prepare to retrain
     if keep_chain
@@ -195,8 +203,8 @@ function MLJModelInterface.update(model::MLJFluxModel,
         epochs = model.epochs - old_model.epochs
         nbatches = length(data[2])
         # preserve dynamic part of state but update to the current optimiser, as given by
-        # `model`:
-        optimiser_state = adjust(optimiser_state, model, nbatches)
+        # `model`, or, if `model.eta !=0`, adjust only the learning rate:
+        optimiser_state = MLJFlux.adjust(optimiser_state, model, nbatches)
     else
         move = Mover(model.acceleration)
         rng = true_rng(model)
@@ -220,6 +228,7 @@ function MLJModelInterface.update(model::MLJFluxModel,
         nbatches = length(data[2])
         optimiser_state = setup_regularized_optimiser(model, nbatches, chain)
         epochs = model.epochs
+        shuffle_rng = model.shuffle ? Random.Xoshiro(rand(rng, UInt)) : nothing
     end
 
     # Train model with Flux
@@ -230,7 +239,8 @@ function MLJModelInterface.update(model::MLJFluxModel,
         epochs,
         verbosity,
         data[1],
-        data[2],
+        data[2];
+        rng=shuffle_rng,
     )
 
     # Properly set history
@@ -249,7 +259,7 @@ function MLJModelInterface.update(model::MLJFluxModel,
         history,
         shape,
         optimiser_state,
-        deepcopy(rng),
+        isnothing(shuffle_rng) ? nothing : copy(shuffle_rng),
         move,
         entityprops, entityemb_output_dim, ordinal_mappings, featnames,
     )

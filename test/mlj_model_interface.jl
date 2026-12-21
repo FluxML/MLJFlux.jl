@@ -1,5 +1,27 @@
 ModelType = MLJFlux.NeuralNetworkRegressor
 
+@testset "Count features" begin
+    X = [1 2; 3 1; 2 3; 4 2]
+    mixed = (n=X[:, 1], x=Float32.(X[:, 2]), c=categorical(["a", "b", "a", "b"]))
+    for T in (
+        MLJFlux.NeuralNetworkClassifier,
+        MLJFlux.NeuralNetworkBinaryClassifier,
+        MLJFlux.NeuralNetworkRegressor,
+        MLJFlux.MultitargetNeuralNetworkRegressor,
+    )
+        @test scitype(X) <: input_scitype(T)
+        @test scitype(mixed) <: input_scitype(T)
+    end
+
+    y = Float32[2, 1, 3, 0]
+    model = MLJFlux.NeuralNetworkRegressor(
+        builder=MLJFlux.Linear(σ=identity), epochs=1, batch_size=2, rng=123,
+    )
+    mach = machine(model, X, y; scitype_check_level=4)
+    fit!(mach, verbosity=0)
+    @test predict(mach, X) ≈ predict(mach, Float32.(X))
+end
+
 @testset "equality" begin
     model = MLJFlux.ImageClassifier()
     clone = deepcopy(model)
@@ -116,7 +138,7 @@ end
 @testset "iteration api" begin
     model = MLJFlux.NeuralNetworkRegressor(epochs=10)
     @test MLJBase.supports_training_losses(model)
-    @test MLJBase.iteration_parameter(model) == fieldnames(typeof(model))[4]
+    @test MLJBase.iteration_parameter(model) == :epochs
 
     # integration test:
     X, y = MLJBase.make_regression(10)
@@ -371,6 +393,42 @@ end
 
     # 3. Check we get different outcomes:
     @test !(sum_predictions ≈ sum_predictions2)
+end
+
+@testset "shuffle batches each epoch (#102)" begin
+    X, y = make_regression(100, 3; rng=StableRNG(1))
+
+    # `Short` has a `Dropout` layer, which keeps its own reference to the model rng:
+    new_model(; kwargs...) = MLJFlux.NeuralNetworkRegressor(;
+        builder=MLJFlux.Short(), batch_size=5, rng=123, kwargs...)
+
+    function fit_and_predict(model)
+        mach = machine(model, X, y)
+        fit!(mach, verbosity=0)
+        return predict(mach, X)
+    end
+
+    @test new_model().shuffle == false
+
+    # same rng, same result:
+    yhat = fit_and_predict(new_model(shuffle=true))
+    @test fit_and_predict(new_model(shuffle=true)) ≈ yhat
+
+    # shuffling changes the training:
+    @test !(fit_and_predict(new_model(shuffle=false)) ≈ yhat)
+
+    # a warm restart gives the same result as training in one go:
+    yhat12 = fit_and_predict(new_model(shuffle=true, epochs=12))
+    model = new_model(shuffle=true, epochs=10)
+    mach = machine(model, X, y)
+    fit!(mach, verbosity=0)
+    model.epochs = 12
+    @test_logs (:info,) (:info, r"^Loss") (:info, r"^Loss") fit!(mach, verbosity=2)
+    @test predict(mach, X) ≈ yhat12
+
+    # a cold restart gives the same result again:
+    fit!(mach, force=true, verbosity=0)
+    @test predict(mach, X) ≈ yhat12
 end
 
 true

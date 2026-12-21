@@ -60,34 +60,46 @@ function build(builder::Short, rng, n, m)
 end
 
 """
-    MLP(; hidden=(100,), σ=Flux.relu)
+    MLP(; hidden=(100,), σ=Flux.relu, dropout=0.0)
 
 MLJFlux builder that constructs a Multi-layer perceptron network. The ith element of
 `hidden` represents the number of neurons in the ith hidden layer. An activation function
 `σ` is applied between each layer.
 
+`dropout` is the dropout probability after each hidden layer. It is either one number,
+used for every hidden layer, or a tuple with one number per hidden layer. A `Flux.Dropout`
+layer is only added where the probability is positive, so with the default `0.0` the
+network has no dropout layers.
+
 Each layer is initialized using `Flux.glorot_uniform(rng)`, where `rng` is inferred from
-the `rng` field of the MLJFlux model.
+the `rng` field of the MLJFlux model. The same `rng` is passed to the `Dropout` layers.
 
 """
 mutable struct MLP{N} <: MLJFlux.Builder
     hidden::NTuple{N, Int}  # count first and last layer
     σ
+    dropout  # a number, or one number per hidden layer
 end
-MLP(; hidden=(100,), σ=Flux.relu) = MLP(hidden, σ)
+MLP(hidden, σ) = MLP(hidden, σ, 0.0)
+MLP(; hidden=(100,), σ=Flux.relu, dropout=0.0) = MLP(hidden, σ, dropout)
+ERR_DROPOUT_ARGS(p, N) = ArgumentError(
+    "`dropout` must be one number or have one value per hidden layer. "*
+    "Got $(length(p)) values for $N hidden layers. ")
 function MLJFlux.build(mlp::MLP, rng, n_in, n_out)
-    init=Flux.glorot_uniform(rng)
+    init = Flux.glorot_uniform(rng)
+    N = length(mlp.hidden)
+    p = mlp.dropout isa Real ? ntuple(_ -> mlp.dropout, N) : mlp.dropout
+    length(p) == N || throw(ERR_DROPOUT_ARGS(p, N))
 
-    hidden = Any[Flux.Dense(n_in, mlp.hidden[1], mlp.σ, init=init)]
-    for i ∈ 2:length(mlp.hidden)
-        push!(hidden, Flux.Dense(mlp.hidden[i-1],
-                                 mlp.hidden[i],
-                                 mlp.σ,
-                                 init=init))
+    layers = Any[]
+    for i ∈ 1:N
+        push!(layers, Flux.Dense(n_in, mlp.hidden[i], mlp.σ, init=init))
+        p[i] > 0 && push!(layers, Flux.Dropout(p[i]; rng))
+        n_in = mlp.hidden[i]
     end
-    push!(hidden, Flux.Dense(mlp.hidden[end], n_out, init=init))
+    push!(layers, Flux.Dense(n_in, n_out, init=init))
 
-    return Flux.Chain(hidden... )
+    return Flux.Chain(layers...)
 end
 
 

@@ -30,7 +30,7 @@ An interface to the Flux deep learning models for the [MLJ](https://github.com/a
 ## Code Snippet
 
 ```julia
-using MLJ, MLJFlux, RDatasets, Plots
+using MLJ, MLJFlux, Optimisers, RDatasets, Plots
 ```
 
 Grab some data and split into features and target:
@@ -38,7 +38,6 @@ Grab some data and split into features and target:
 ```julia
 iris = RDatasets.dataset("datasets", "iris");
 y, X = unpack(iris, ==(:Species), rng=123);
-X = Float32.(X);      # To optmise for GPUs
 ```
 
 Load model code and instantiate an MLJFlux model:
@@ -46,37 +45,35 @@ Load model code and instantiate an MLJFlux model:
 ```julia
 NeuralNetworkClassifier = @load NeuralNetworkClassifier pkg=MLJFlux
 
-clf = NeuralNetworkClassifier(
+model = NeuralNetworkClassifier(
     builder=MLJFlux.MLP(; hidden=(5,4)),
     batch_size=8,
-    epochs=50,
-    acceleration=CUDALibs()  # for training on a GPU
+    optimiser=Nesterov(),
+    eta=0.0001,              # learning rate overriding optimiser value
+    epochs=50,               # ignored when model is wrapped as below
+    acceleration=CUDALibs()  # for GPU training - omit for CPU
 )
 ```
 
 Wrap in "iteration controls":
 
 ```julia
-stop_conditions = [
-    Step(1),            # Apply controls every epoch
-    NumberLimit(1000),  # Don't train for more than 1000 steps
-    Patience(4),        # Stop after 4 iterations of deteriation in validation loss
-    NumberSinceBest(5), # Or if the best loss occurred 5 iterations ago
-    TimeLimit(30/60),   # Or if 30 minutes has passed
-]
-
-validation_losses = []
-train_losses = []
-callbacks = [
-    WithLossDo(loss->push!(validation_losses, loss)),
-    WithTrainingLossesDo(losses->push!(train_losses, losses[end])),
+controls = [
+    Step(1),               # Apply controls every epoch
+    NumberLimit(1000),     # Don't train for more than 1000 control cycles (= epochs)
+    Patience(4),           # Stop after 4 iterations of deteriation in validation loss
+    NumberSinceBest(5),    # Or if the best loss occurred 5 iterations ago
+    TimeLimit(30/60),      # Or if 30 minutes has passed
+    WithModelDo(model -> (model.eta *= 0.95)), # Exponential learning rate decay
+    WithLossDo(),          # To get a trace of the validation loss
+    WithTrainingLossesDo() # To get a trace of the training loss
 ]
 
 iterated_model = IteratedModel(
-    model=clf,
-    resampling=Holdout(fraction_train=0.5); # loss and stopping are based on out-of-sample
-    measures=log_loss,
-    controls=vcat(stop_conditions, callbacks),
+    model;
+    resampling=Holdout(fraction_train=0.5), # loss and stopping are based on out-of-sample
+    measure=log_loss,
+    controls,
 );
 ```
 
@@ -85,18 +82,37 @@ Train the wrapped model:
 ```julia-repl
 julia> mach = machine(iterated_model, X, y)
 julia> fit!(mach)
-
-[ Info: No iteration parameter specified. Using `iteration_parameter=:(epochs)`. 
-[ Info: final loss: 0.1284184007796247
-[ Info: final training loss: 0.055630706
+[ Info: final loss: 1.1776549935251757
+[ Info: final training loss: 1.1684082
 [ Info: Stop triggered by NumberSinceBest(5) stopping criterion. 
-[ Info: Total of 811 iterations. 
+[ Info: Total of 234 iterations.
 ```
-Inspect results:
+
+Extract control traces:
 
 ```julia-repl
-julia> plot(train_losses, label="Training Loss")
-julia> plot!(validation_losses, label="Validation Loss", linewidth=2, size=(800,400))
+julia> traces = report(mach).traces
+8-element Vector{Any}:
+ ControlTrace{<:Step}, ending (new_iterations = 234, new_steps = 234)
+ ControlTrace{<:NumberLimit}, ending (number = 234,)
+ ControlTrace{<:Patience}, ending (loss = 1.1776549935251757, n_increases = 0)
+ ControlTrace{<:NumberSinceBest}, ending (best = 1.1776549909107124, number_since_best = 5)
+ ControlTrace{<:TimeLimit}, ending (time = Dates.DateTime("2026-12-22T08:29:51.551"),)
+ ControlTrace{<:WithModelDo}, ending (model = NeuralNetworkClassifier(builder = MLP(hidden = (5, 4), …), …), called_back = 6.128068871993317e-10)
+ ControlTrace{<:WithLossDo}, ending (loss = 1.1776549935251757, called_back = 1.1776549935251757)
+ ControlTrace{<:WithTrainingLossesDo}, ending (training_loss = 1.1684082f0, called_back = Float32[1.1684082])
+```
+
+Extract validation/training losses and plot them:
+
+```julia
+losses = traces[7].loss;
+training_losses = traces[8].training_loss;
+```
+
+```julia
+plot(training_losses, label="Training Loss")
+plot!(losses, label="Validation Loss", linewidth=2, size=(800,400))
 ```
 
 ![](readme_figure.png)

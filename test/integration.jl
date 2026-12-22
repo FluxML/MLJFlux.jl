@@ -12,7 +12,7 @@ X = Tables.table(Float32.(Tables.matrix(X)))
 @testset_accelerated "regularization has an effect" accel begin
 
     model = MLJFlux.NeuralNetworkClassifier(acceleration=accel,
-                                    builder=MLJFlux.Linear(),
+                                    builder=MLJFlux.Linear(Flux.relu),
                                     rng=rng)
     model2 = deepcopy(model)
     model3 = deepcopy(model)
@@ -39,7 +39,7 @@ end
 
 @testset "logic around changes to the learning rate + warm restart" begin
     model = MLJFlux.NeuralNetworkClassifier(
-    builder=MLJFlux.Linear(),
+    builder=MLJFlux.Linear(Flux.relu),
     rng=StableRNGs.StableRNG(123),
     epochs=2,
     )

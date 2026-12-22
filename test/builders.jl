@@ -122,3 +122,10 @@ end
     Flux.trainmode!(nn2)
     @test nn1(x) ≈ nn2(x)
 end
+
+@testset "Linear is deprecated" begin
+    @test_deprecated MLJFlux.Linear()
+    # the regressors still use `Linear` by default, but without a warning:
+    @test_logs MLJFlux.NeuralNetworkRegressor()
+    @test_logs MLJFlux.MultitargetNeuralNetworkRegressor()
+end

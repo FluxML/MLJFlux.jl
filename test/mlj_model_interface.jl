@@ -15,7 +15,7 @@ ModelType = MLJFlux.NeuralNetworkRegressor
 
     y = Float32[2, 1, 3, 0]
     model = MLJFlux.NeuralNetworkRegressor(
-        builder=MLJFlux.Linear(σ=identity), epochs=1, batch_size=2, rng=123,
+        builder=MLJFlux.MLP(hidden=()), epochs=1, batch_size=2, rng=123,
     )
     mach = machine(model, X, y; scitype_check_level=4)
     fit!(mach, verbosity=0)
@@ -101,7 +101,7 @@ end
     alpha = rand(rng, Float32)
     lambda = rand(rng, Float32)
     optimiser = Optimisers.Momentum()
-    builder = MLJFlux.Linear()
+    builder = MLJFlux.Linear(Flux.relu)
     epochs = 1 # don't change this
     opts = (; alpha, lambda, optimiser, builder, epochs)
 

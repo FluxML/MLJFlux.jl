@@ -124,7 +124,7 @@ end
 end
 
 @testset "Linear is deprecated" begin
-    @test_deprecated MLJFlux.Linear()
+    @test_logs (:warn, r"deprecated") MLJFlux.Linear()
     # the regressors still use `Linear` by default, but without a warning:
     @test_logs MLJFlux.NeuralNetworkRegressor()
     @test_logs MLJFlux.MultitargetNeuralNetworkRegressor()

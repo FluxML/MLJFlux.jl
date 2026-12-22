@@ -21,11 +21,24 @@ function `σ`. The number of input and output nodes is determined from the data.
 are initialized using `Flux.glorot_uniform(rng)`, where `rng` is inferred from the `rng`
 field of the MLJFlux model.
 
+!!! warning
+    `Linear` is deprecated and will be removed in the next breaking release. Use
+    [`MLP`](@ref) instead: `MLP(hidden=())` builds a network with no hidden layers. Unlike
+    `Linear`, `MLP` applies no activation to its output layer.
+
 """
 mutable struct Linear <: Builder
     σ
 end
-Linear(; σ=Flux.relu) = Linear(σ)
+function Linear(; σ=Flux.relu)
+    Base.depwarn(
+        "`MLJFlux.Linear` is deprecated and will be removed in the next breaking "*
+        "release. Use `MLJFlux.MLP(hidden=())` instead. Note that `MLP` applies no "*
+        "activation to its output layer. ",
+        :Linear,
+    )
+    return Linear(σ)
+end
 build(builder::Linear, rng, n::Integer, m::Integer) =
     Flux.Chain(Flux.Dense(n, m, builder.σ, init=Flux.glorot_uniform(rng)))
 

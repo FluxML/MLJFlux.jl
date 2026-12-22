@@ -101,7 +101,7 @@ for Model in [:NeuralNetworkRegressor, :MultitargetNeuralNetworkRegressor]
         end
 
         function $Model(
-            ; builder::B = Linear(),
+            ; builder::B = Linear(Flux.relu),
             optimiser::O = Optimisers.Adam(),
             learning_rate=0.0,
             eta=learning_rate,
@@ -294,7 +294,7 @@ Train the machine with `fit!(mach, rows=...)`.
 # Hyper-parameters
 
 - `builder=MLJFlux.Short()`: An MLJFlux builder that constructs a neural network. Possible
-   `builders` include: `MLJFlux.Linear`, `MLJFlux.Short`, and `MLJFlux.MLP`. See
+   `builders` include: `MLJFlux.Short` and `MLJFlux.MLP`. See
    MLJFlux.jl documentation for examples of user-defined builders. See also `finaliser`
    below.
 
@@ -492,7 +492,7 @@ Train the machine with `fit!(mach, rows=...)`.
 # Hyper-parameters
 
 - `builder=MLJFlux.Short()`: An MLJFlux builder that constructs a neural network. Possible
-   `builders` include: `MLJFlux.Linear`, `MLJFlux.Short`, and `MLJFlux.MLP`. See
+   `builders` include: `MLJFlux.Short` and `MLJFlux.MLP`. See
    MLJFlux.jl documentation for examples of user-defined builders. See also `finaliser`
    below.
 
@@ -959,8 +959,8 @@ Train the machine with `fit!(mach, rows=...)`.
 
 # Hyper-parameters
 
-- `builder=MLJFlux.Linear(σ=Flux.relu)`: An MLJFlux builder that constructs a neural
-   network. Possible `builders` include: `MLJFlux.Linear`, `MLJFlux.Short`, and
+- `builder=MLJFlux.Linear(Flux.relu)`: An MLJFlux builder that constructs a neural
+   network. Possible `builders` include: `MLJFlux.Short` and
    `MLJFlux.MLP`. See MLJFlux documentation for more on builders, and the example below
    for using the `@builder` convenience macro.
 
@@ -1197,8 +1197,8 @@ $XDOC
 
 # Hyper-parameters
 
-- `builder=MLJFlux.Linear(σ=Flux.relu)`: An MLJFlux builder that constructs a neural
-  network. Possible `builders` include: `Linear`, `Short`, and `MLP`. See MLJFlux
+- `builder=MLJFlux.Linear(Flux.relu)`: An MLJFlux builder that constructs a neural
+  network. Possible `builders` include: `Short` and `MLP`. See MLJFlux
   documentation for more on builders, and the example below for using the `@builder`
   convenience macro.
 

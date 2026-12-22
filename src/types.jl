@@ -959,7 +959,7 @@ Train the machine with `fit!(mach, rows=...)`.
 
 # Hyper-parameters
 
-- `builder=MLJFlux.Linear(σ=Flux.relu)`: An MLJFlux builder that constructs a neural
+- `builder=MLJFlux.Linear(Flux.relu)`: An MLJFlux builder that constructs a neural
    network. Possible `builders` include: `MLJFlux.Short` and
    `MLJFlux.MLP`. See MLJFlux documentation for more on builders, and the example below
    for using the `@builder` convenience macro.
@@ -1197,7 +1197,7 @@ $XDOC
 
 # Hyper-parameters
 
-- `builder=MLJFlux.Linear(σ=Flux.relu)`: An MLJFlux builder that constructs a neural
+- `builder=MLJFlux.Linear(Flux.relu)`: An MLJFlux builder that constructs a neural
   network. Possible `builders` include: `Short` and `MLP`. See MLJFlux
   documentation for more on builders, and the example below for using the `@builder`
   convenience macro.

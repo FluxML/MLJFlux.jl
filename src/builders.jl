@@ -35,7 +35,8 @@ function Linear(; σ=Flux.relu)
         "`MLJFlux.Linear` is deprecated and will be removed in the next breaking "*
         "release. Use `MLJFlux.MLP(hidden=())` instead. Note that `MLP` applies no "*
         "activation to its output layer. ",
-        :Linear,
+        :Linear;
+        force=true,
     )
     return Linear(σ)
 end

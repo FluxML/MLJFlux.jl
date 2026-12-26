@@ -11,5 +11,8 @@ To run the smoke test (about a minute on a CPU, most of it compilation):
 
 ```
 cd examples/batch_size_benchmark
+julia --project=. -e "using Pkg; Pkg.instantiate()"
 julia --project=. smoke_test.jl
 ```
+
+The Manifest was made with Julia 1.13. Use that version to reproduce the environment exactly.

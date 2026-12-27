@@ -140,6 +140,6 @@ CPU at then conclusion of `fit!`, and made available as
 |:--------------------------------------------------------------|:-------------------------------------------------------------------------|
 | [`MLJFlux.MLP`](@ref)`(hidden=(10,), dropout=0.0)`            | General multi-layer perceptron, with optional dropout after hidden layers |
 | [`MLJFlux.Short`](@ref)`(n_hidden=0, dropout=0.5, σ=sigmoid)` | Fully connected network with one hidden layer and dropout                |
-| [`MLJFlux.Linear`](@ref)`(σ=relu)`                            | Deprecated, use `MLJFlux.MLP(hidden=())`. Linear network with no hidden layers and activation function `σ` |
+| [`MLJFlux.Linear`](@ref)`(σ=relu)`                            | Deprecated, use `MLJFlux.MLP(hidden=())`, which has no output activation. Linear network with no hidden layers and activation function `σ` |
 | [`MLJFlux.@builder`](@ref)                                            | Macro for customized builders                                            |
 |                                                               |                                                                          |

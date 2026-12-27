@@ -101,7 +101,7 @@ end
     alpha = rand(rng, Float32)
     lambda = rand(rng, Float32)
     optimiser = Optimisers.Momentum()
-    builder = MLJFlux.Linear(Flux.relu)
+    builder = MLJFlux.MLP(hidden=())
     epochs = 1 # don't change this
     opts = (; alpha, lambda, optimiser, builder, epochs)
 

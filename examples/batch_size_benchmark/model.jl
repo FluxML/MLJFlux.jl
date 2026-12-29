@@ -9,28 +9,31 @@ const BUDGET = 5/60   # hours
 
 formula_batch_size(n) = clamp(2^round(Int, log2(sqrt(n))), 1, 256)
 
-network(hidden, batch_size) = NeuralNetworkRegressor(
+# `acceleration=CUDALibs()` trains on a GPU (load CUDA and cuDNN first):
+network(hidden, batch_size; acceleration=CPU1()) = NeuralNetworkRegressor(
     builder = MLJFlux.MLP(hidden=hidden),
     batch_size = batch_size,
     shuffle = true,
+    acceleration = acceleration,
 )
 
-pipeline(hidden, batch_size) =
+pipeline(hidden, batch_size; acceleration=CPU1()) =
     FillImputer() |>
     Standardizer() |>
-    TransformedTargetModel(network(hidden, batch_size), transformer=Standardizer())
+    TransformedTargetModel(network(hidden, batch_size; acceleration), transformer=Standardizer())
 
-# `WithLossDo` does nothing, but its trace keeps the validation loss of every epoch:
-iterated(hidden, batch_size; budget=BUDGET, extra_controls=[]) = IteratedModel(
-    pipeline(hidden, batch_size);
+# `WithLossDo()` and `WithTrainingLossesDo()` do nothing, but their traces keep the
+# validation loss and the training loss of every epoch:
+iterated(hidden, batch_size; budget=BUDGET, acceleration=CPU1()) = IteratedModel(
+    pipeline(hidden, batch_size; acceleration);
     controls = [
         Step(1),
         NumberSinceBest(6),
         InvalidValue(),
         NumberLimit(200),
         TimeLimit(budget),
-        WithLossDo(loss -> nothing),
-        extra_controls...,
+        WithLossDo(),
+        WithTrainingLossesDo(),
     ],
     resampling = Holdout(fraction_train=0.7),
     measure = rms,
@@ -40,7 +43,9 @@ iterated(hidden, batch_size; budget=BUDGET, extra_controls=[]) = IteratedModel(
 get_network(iterated_model) =
     iterated_model.model.transformed_target_model_deterministic.model
 
-# the validation loss of each epoch, from a machine bound to an `iterated` model:
-validation_curve(mach) =
-    only(t.loss for t in report(mach).traces if t.control isa WithLossDo)
-    
+# from a machine bound to an `iterated` model:
+control_trace(mach, C) = only(t for t in report(mach).traces if t.control isa C)
+validation_curve(mach) = control_trace(mach, WithLossDo).loss
+training_curve(mach) = control_trace(mach, WithTrainingLossesDo).training_loss
+# the controls that stopped training:
+stopped_by(mach) = [t.control for t in report(mach).traces if t.triggered_stop]

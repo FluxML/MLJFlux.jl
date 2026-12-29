@@ -49,25 +49,27 @@ t0 = time()
 end
 
 @testset "fit and predict: hidden=$hidden, batch_size=$b" for (hidden, b) in configs
-    # the training losses of the network after each step:
-    history = []
-    record = WithMachineDo(m -> push!(history, copy(training_losses(m))))
-    mach = machine(iterated(hidden, b; extra_controls=[record]), X, y)
+    mach = machine(iterated(hidden, b), X, y)
     Random.seed!(1001)
     fit!(mach, verbosity=0)
 
     @test all(isfinite, predict(mach, X))
 
-    # each `Step(1)` adds one epoch to the same network, rather than restarting:
+    # one validation loss and one training loss per epoch:
     k = report(mach).n_iterations
-    @test length(history) == k
-    @test all(length(history[i]) == i for i in 1:k)
-    @test all(history[i] == history[i + 1][1:i] for i in 1:(k - 1))
-
-    # the validation loss curve has one value per epoch:
     curve = validation_curve(mach)
     @test length(curve) == k
     @test all(isfinite, curve)
+    @test length(training_curve(mach)) == k
+
+    # each `Step(1)` adds one epoch to the same network, rather than restarting, so the
+    # training losses recorded at each step are the network's own history (after the
+    # loss before training):
+    network_report = report(fitted_params(mach).machine).transformed_target_model_deterministic.model
+    @test training_curve(mach) == network_report.training_losses[2:end]
+
+    # at least one control stopped training:
+    @test !isempty(stopped_by(mach))
 
     # embedding dimension `min(c - 1, 10)` for the feature with 4 levels:
     fp = fitted_params(fitted_params(mach).machine)
@@ -75,7 +77,8 @@ end
     @test any(l -> l isa Flux.Embedding && size(l.weight) == (3, 4), chain[1].embedders)
 
     println("hidden=$hidden, batch_size=$b: $k epochs, ",
-        "final validation rmse $(round(last(curve), digits=3))")
+        "final validation rmse $(round(last(curve), digits=3)), ",
+        "stopped by ", join(string.(stopped_by(mach)), ", "))
 end
 
 println("smoke test took $(round(time() - t0, digits=1)) seconds")

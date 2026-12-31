@@ -22,7 +22,7 @@ makedocs(
         repolink = "https://github.com/FluxML/MLJFlux.jl",
     ),
     modules = [MLJFlux],
-    warnonly = true,
+    checkdocs = :exports,
     pages = [
         "Introduction" => "index.md",
         "Interface" => Any[

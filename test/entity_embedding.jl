@@ -50,6 +50,14 @@ entityprops = [
     @test output ≈ real_output
 end
 
+# Defined at top level: since Flux 0.16.17, `Flux.@layer` adds a method with keyword
+# arguments, and Julia can't define that inside the loop below before the type exists.
+struct ObviousNetwork
+    W::Any
+    EE1::Any
+    EE2::Any
+end
+Flux.@layer ObviousNetwork
 
 @testset "Feedforward and Backward Pass with Entity Embedder Works" begin
     y_batch_reg = [0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0] # Regression
@@ -93,15 +101,8 @@ end
             return finalizer[ind](W * vcat([x1, f_z2, x3, f_z4]...))
         end
 
-        struct ObviousNetwork
-            W::Any
-            EE1::Any
-            EE2::Any
-        end
-
         (m::ObviousNetwork)(x1, z2_hot, x3, z4_hot) =
             feedforward(x1, z2_hot, x3, z4_hot, m.W, m.EE1, m.EE2)
-        Flux.@layer ObviousNetwork
 
         W_before_cp, EE1_before_cp, EE2_before_cp =
             deepcopy(W_before), deepcopy(EE1_before), deepcopy(EE2_before)

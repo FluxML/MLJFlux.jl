@@ -21,11 +21,25 @@ function `σ`. The number of input and output nodes is determined from the data.
 are initialized using `Flux.glorot_uniform(rng)`, where `rng` is inferred from the `rng`
 field of the MLJFlux model.
 
+!!! warning
+    `Linear` is deprecated and will be removed in the next breaking release. Use
+    [`MLP`](@ref) instead: `MLP(hidden=())` builds a network with no hidden layers. Unlike
+    `Linear`, `MLP` applies no activation to its output layer.
+
 """
 mutable struct Linear <: Builder
     σ
 end
-Linear(; σ=Flux.relu) = Linear(σ)
+function Linear(; σ=Flux.relu)
+    Base.depwarn(
+        "`MLJFlux.Linear` is deprecated and will be removed in the next breaking "*
+        "release. Use `MLJFlux.MLP(hidden=())` instead. Note that `MLP` applies no "*
+        "activation to its output layer. ",
+        :Linear;
+        force=true,
+    )
+    return Linear(σ)
+end
 build(builder::Linear, rng, n::Integer, m::Integer) =
     Flux.Chain(Flux.Dense(n, m, builder.σ, init=Flux.glorot_uniform(rng)))
 
@@ -41,6 +55,8 @@ number of input and output nodes is determined from the data.
 
 Each layer is initialized using `Flux.glorot_uniform(rng)`, where `rng` is inferred from
 the `rng` field of the MLJFlux model.
+
+See also [`MLP`](@ref), for any number of hidden layers and per-layer dropout.
 
 """
 mutable struct Short <: Builder
@@ -73,6 +89,8 @@ network has no dropout layers.
 
 Each layer is initialized using `Flux.glorot_uniform(rng)`, where `rng` is inferred from
 the `rng` field of the MLJFlux model. The same `rng` is passed to the `Dropout` layers.
+
+See also [`Short`](@ref), which chooses the hidden layer size from the data.
 
 """
 mutable struct MLP{N} <: MLJFlux.Builder
